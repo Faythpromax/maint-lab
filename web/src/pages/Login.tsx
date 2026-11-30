@@ -48,7 +48,7 @@ export default function Login({ onSignIn, expired }: { onSignIn: (u: User) => vo
         <button className="btn primary full" disabled={loading}>
           {loading ? <><span className="spin" />Đang đăng nhập...</> : 'Đăng nhập'}
         </button>
-        <p className="muted">Demo: manager@demo.vn / tech-a@demo.vn — mật khẩu 123456</p>
+        <p className="muted">Demo: manager@gmail.com / tech-a@gmail.com / tech-b@gmail.com — mật khẩu 123456</p>
       </form>
     </div>
   )

@@ -5,6 +5,7 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import Devices from './pages/Devices'
 import NewTicket from './pages/NewTicket'
+import TicketList from './pages/TicketList'
 
 const KEY = 'session'
 const load = (): User | null => {
@@ -43,6 +44,7 @@ export default function App() {
   if (user.role === 'manager' && route === '/devices') page = <Devices />
   else if (user.role === 'manager' && route === '/tickets/new')
     page = <NewTicket user={user} device={new URLSearchParams(query).get('device') ?? ''} onExpire={expire} />
+  else if (route === '/tickets') page = <TicketList role={user.role} />
   else page = <Placeholder route={route} role={user.role} />
 
   return <Layout user={user} route={route} onSignOut={signOut}>{page}</Layout>

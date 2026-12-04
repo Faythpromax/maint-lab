@@ -15,9 +15,9 @@ export type TicketEvent = { ticketId: string; actor: string; action: string; at:
 
 // Tài khoản demo (mật khẩu chỉ dùng cho mock)
 export const users: (User & { password: string })[] = [
-  { id: 'manager', email: 'manager@demo.vn', password: '123456', name: 'Quản lý', role: 'manager' },
-  { id: 'tech-a', email: 'tech-a@demo.vn', password: '123456', name: 'Nguyễn Văn A - Đội Cơ điện', role: 'technician' },
-  { id: 'tech-b', email: 'tech-b@demo.vn', password: '123456', name: 'Trần Văn B - Đội Tự động hóa', role: 'technician' },
+  { id: 'manager', email: 'manager@gmail.com', password: '123456', name: 'Quản lý', role: 'manager' },
+  { id: 'tech-a', email: 'tech-a@gmail.com', password: '123456', name: 'Nguyễn Văn A - Đội Cơ điện', role: 'technician' },
+  { id: 'tech-b', email: 'tech-b@gmail.com', password: '123456', name: 'Trần Văn B - Đội Tự động hóa', role: 'technician' },
 ]
 
 export const devices: Device[] = [

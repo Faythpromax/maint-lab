@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { ApiError, createTicket, listDevices, technicians } from '../mock/api'
 import type { Device, Ticket, User } from '../mock/data'
 
@@ -50,7 +51,7 @@ export default function NewTicket({ user, device, onExpire }: { user: User; devi
       <div className="card empty">
         <div className="banner ok" style={{ justifyContent: 'center' }}>Đã giao phiếu {done.id}</div>
         <p className="muted">Máy chủ đã xác nhận lưu phiếu. Trạng thái: <strong>{done.status}</strong></p>
-        <a className="btn primary" href={`#/tickets/${done.id}`}>Xem chi tiết phiếu (W07)</a>
+        <Link className="btn primary" to={`/tickets/${done.id}`}>Xem chi tiết phiếu (W07)</Link>
       </div>
     )
   }

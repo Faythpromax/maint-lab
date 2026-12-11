@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router'
 import './App.css'
 import type { User } from './mock/data'
 import Layout from './components/Layout'
@@ -11,52 +12,52 @@ const KEY = 'session'
 const load = (): User | null => {
   try { return JSON.parse(sessionStorage.getItem(KEY) ?? 'null') } catch { return null }
 }
-
-// Router tối giản theo location.hash: #/login, #/devices, #/tickets/new?device=TB-001
-const go = (path: string) => { location.hash = path }
+const home = (u: User) => (u.role === 'manager' ? '/overview' : '/tickets') // W02 / W06
 
 export default function App() {
   const [user, setUser] = useState<User | null>(load)
-  const [path, setPath] = useState(() => location.hash.slice(1) || '/login')
-
-  useEffect(() => {
-    const on = () => setPath(location.hash.slice(1) || '/login')
-    addEventListener('hashchange', on)
-    return () => removeEventListener('hashchange', on)
-  }, [])
+  const [expired, setExpired] = useState(false)
 
   const signIn = (u: User) => {
     sessionStorage.setItem(KEY, JSON.stringify(u))
+    setExpired(false)
     setUser(u)
-    go(u.role === 'manager' ? '/overview' : '/tickets') // W02 / W06
   }
-  const signOut = () => { sessionStorage.removeItem(KEY); setUser(null); go('/login') }
+  const signOut = () => { sessionStorage.removeItem(KEY); setUser(null) }
+  const expire = () => { setExpired(true); signOut() }
 
-  // Chưa đăng nhập → W01. Hết phiên giữa chừng cũng quay về W01 kèm thông báo
-  if (!user) return <Login onSignIn={signIn} expired={path === '/login?expired'} />
-  if (path.startsWith('/login')) { go(user.role === 'manager' ? '/overview' : '/tickets'); return null }
-
-  const [route, query] = path.split('?')
-  const expire = () => { sessionStorage.removeItem(KEY); setUser(null); go('/login?expired') }
-
+  // Chưa đăng nhập hoặc hết phiên → W01; đã đăng nhập mà vào /login → về trang chủ theo vai trò
+  const guard = user
+    ? <Layout user={user} onSignOut={signOut}><Outlet /></Layout>
+    : <Navigate to="/login" replace />
   // W03 và W05 chỉ dành cho quản lý
-  let page
-  if (user.role === 'manager' && route === '/devices') page = <Devices />
-  else if (user.role === 'manager' && route === '/tickets/new')
-    page = <NewTicket user={user} device={new URLSearchParams(query).get('device') ?? ''} onExpire={expire} />
-  else if (route === '/tickets') page = <TicketList role={user.role} />
-  else page = <Placeholder route={route} role={user.role} />
+  const manager = (page: React.ReactNode) => (user?.role === 'manager' ? page : <Placeholder denied />)
 
-  return <Layout user={user} route={route} onSignOut={signOut}>{page}</Layout>
+  return (
+    <Routes>
+      <Route path="/login" element={user ? <Navigate to={home(user)} replace /> : <Login onSignIn={signIn} expired={expired} />} />
+      <Route element={guard}>
+        <Route path="/devices" element={manager(<Devices />)} />
+        <Route path="/tickets/new" element={manager(user && <NewTicketRoute user={user} onExpire={expire} />)} />
+        <Route path="/tickets" element={user && <TicketList role={user.role} />} />
+        <Route path="*" element={<Placeholder />} />
+      </Route>
+    </Routes>
+  )
 }
 
-// Các màn chưa làm (W02, W04, W06, W07...) hiện khung tạm
-function Placeholder({ route, role }: { route: string; role: User['role'] }) {
-  const denied = role !== 'manager' && (route === '/devices' || route === '/tickets/new')
+function NewTicketRoute({ user, onExpire }: { user: User; onExpire: () => void }) {
+  const [params] = useSearchParams()
+  return <NewTicket user={user} device={params.get('device') ?? ''} onExpire={onExpire} />
+}
+
+// Các màn chưa làm (W02, W04, W07...) hiện khung tạm
+function Placeholder({ denied }: { denied?: boolean }) {
+  const { pathname } = useLocation()
   return (
     <div className="card empty">
       <h2>{denied ? 'Không có quyền truy cập' : 'Màn hình chưa làm'}</h2>
-      <p className="muted">{denied ? 'Chỉ quản lý được dùng màn hình này.' : `Đường dẫn: ${route}`}</p>
+      <p className="muted">{denied ? 'Chỉ quản lý được dùng màn hình này.' : `Đường dẫn: ${pathname}`}</p>
     </div>
   )
 }

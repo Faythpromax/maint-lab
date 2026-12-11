@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { ApiError, createDevice, listDevices } from '../mock/api'
 import type { Device } from '../mock/data'
 
@@ -6,6 +7,7 @@ type Errors = { code?: string; name?: string; form?: string }
 
 // W03: danh sách thiết bị — tải, tìm kiếm, thêm mới (không sửa ở vòng đầu)
 export default function Devices() {
+  const navigate = useNavigate()
   const [list, setList] = useState<Device[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [q, setQ] = useState('')
@@ -64,7 +66,7 @@ export default function Devices() {
             <thead><tr><th>Mã thiết bị</th><th>Tên thiết bị</th><th>Vị trí</th><th /></tr></thead>
             <tbody>
               {shown.map((d) => (
-                <tr key={d.code} onClick={() => (location.hash = `/devices/${d.code}`)}>
+                <tr key={d.code} onClick={() => navigate(`/devices/${d.code}`)}>
                   <td><strong>{d.code}</strong></td><td>{d.name}</td><td>{d.location}</td><td>Chi tiết →</td>
                 </tr>
               ))}

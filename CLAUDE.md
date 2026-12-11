@@ -11,7 +11,7 @@ Cấu trúc repo, lệnh kiểm và quy ước cơ bản nằm ở `AGENTS.md`; 
 - Cuối cùng có ba app dùng chung một phiếu/API: web (W01–W09), desktop Electron/PySide6 cho manager (D01–D06), Flutter Android cho technician (M01–M08, camera thật + C++ JNI đo độ sáng). Hiện chỉ có web mock, chưa có backend.
 - Lộ trình trong checklist (PDF "AI-Agent-Web-Delivery-Checklist", 26 bài): web mock → backend/API/PostgreSQL dùng chung → desktop → Android → public HTTPS → chatbot/MCP là chương cuối, không làm thay backend hay phân quyền.
 - MVP: 1 tổ chức, 2 vai trò (manager, technician), 10 thiết bị/6 phiếu demo, ảnh + lịch sử. Ngoài phạm vi: kho linh kiện, thanh toán, multi-tenant, video realtime, offline sync nền.
-- Dùng mã màn (W/D/M) trong tên file, issue, commit và prompt. Ảnh thiết kế (Stitch) ở `design/screens/<ID>/`; UI/code do Stitch sinh chỉ là đầu vào thiết kế, không phải app nghiệp vụ.
+- Dùng mã màn (W/D/M) trong issue, commit, prompt và comment đầu file trang (ví dụ `// W03: ...`); tên file trang giữ tên mô tả (`Devices.tsx`). Giao diện mẫu do Stitch sinh ở `design/screens/<ID>.html`; UI/code do Stitch sinh chỉ là đầu vào thiết kế, không phải app nghiệp vụ.
 
 ## Quy tắc nghiệp vụ (không được phá)
 
@@ -21,13 +21,13 @@ Cấu trúc repo, lệnh kiểm và quy ước cơ bản nằm ở `AGENTS.md`; 
 - Trả lại bắt buộc có lý do; giữ lịch sử, không tạo phiếu mới, không xóa event.
 - Duyệt/nộp phải idempotent: bấm hai lần chỉ có một event (backend thật dùng `expectedRevision`).
 - Ảnh tối chỉ cảnh báo để chụp lại, không kết luận thiết bị hỏng.
-- Mỗi màn cần đủ trạng thái: loading, rỗng, validation, lỗi API, hết phiên/thiếu quyền, thành công.
+- Làm đúng các trạng thái ghi ở mục màn đó trong `docs/screens.md` (loading, rỗng, lỗi, hết phiên...); không thêm trạng thái ngoài đặc tả.
 - Kết quả từ mock không được ghi là kết quả live; thiếu tài khoản/thiết bị thật thì ghi rõ là bị chặn.
-- Giữ nguyên các loại lỗi của mock API (`session`, `forbidden`, `network`) để sau này thay bằng backend thật không phải sửa màn.
+- Giữ nguyên các loại lỗi của mock API (xem `ApiErrorKind` trong `mock/api.ts`) để sau này thay bằng backend thật không phải sửa màn.
 
 ## Cách làm việc
 
-- Màn mới: ghi mục trong `docs/screens.md` trước (ID, mục tiêu, dữ liệu vào, nút chính, API, điều kiện quyền, màn kế, trạng thái lỗi), rồi mới code.
+- Trước khi làm một màn: đọc mục màn đó trong `docs/screens.md` (đã có đặc tả cho W01–W09, D01–D06, M01–M08). Chỉ thêm mục mới khi màn chưa có, theo cùng định dạng: người dùng, mục tiêu, dữ liệu vào, nút chính, màn đi tới, trạng thái, điều kiện được thao tác.
 - Quyết định dài hạn: `docs/decisions/NNNN-ten.md` theo mẫu các file có sẵn. Không sửa lịch sử: đổi quyết định thì đổi trạng thái file cũ và thêm file mới. Không tạo `docs/adr/`.
 - Cuối task: cập nhật `docs/handoff.md`.
 - UI tiếng Việt. Commit tiếng Việt, ngắn, có `Closes #n` nếu có issue. Chỉ commit/push khi được yêu cầu.

@@ -5,4 +5,4 @@ assets
 
 node_modules/
 dist/
-handoff.md
+settings.local.json

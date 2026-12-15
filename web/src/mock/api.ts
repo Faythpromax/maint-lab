@@ -38,6 +38,22 @@ export async function createDevice(d: Device): Promise<Device> {
   return d
 }
 
+export type TicketListItem = Ticket & { createdAt: string; submittedAt?: string; approvedAt?: string }
+
+// Server tự lọc theo quyền: manager thấy tất cả, technician chỉ phiếu của mình
+export async function listTickets(actor: { id: string; role: Role }): Promise<TicketListItem[]> {
+  await call()
+  const when = (id: string, action: string) => events.find((e) => e.ticketId === id && e.action === action)?.at
+  return tickets
+    .filter((t) => actor.role === 'manager' || t.assigneeId === actor.id)
+    .map((t) => ({
+      ...t,
+      createdAt: when(t.id, 'tạo phiếu') ?? '',
+      submittedAt: when(t.id, 'nộp'),
+      approvedAt: when(t.id, 'duyệt'),
+    }))
+}
+
 // Server tự kiểm tra quyền: chỉ manager mới tạo được phiếu
 export async function createTicket(
   actor: { id: string; role: Role },

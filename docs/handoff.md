@@ -3,7 +3,7 @@
 <!-- Chỉ ghi trạng thái để phiên sau làm tiếp. Lịch sử → git log; lý do → docs/decisions/. Xong task thì viết lại cho task kế, đừng cộng dồn. -->
 
 ## Mục tiêu
-Làm danh sách phiếu thật cho W06 (`design/screens/W06.html`, mục W06 trong `docs/screens.md`): lọc trạng thái/người nhận/quá hạn, quản lý thấy tất cả, kỹ thuật viên chỉ thấy phiếu của mình. Thiết kế: `docs/superpowers/specs/2026-12-12-w06-ticket-list-design.md`; plan: `docs/superpowers/plans/2026-12-12-w06-ticket-list.md`.
+Làm danh sách phiếu thật cho W06 (`design/screens/W06.html`, mục W06 trong `docs/screens.md`): lọc trạng thái/người nhận/quá hạn, quản lý thấy tất cả, kỹ thuật viên chỉ thấy phiếu của mình. Thiết kế: `docs/superpowers/specs/2026-12-12-w06-ticket-list-design.md`.
 
 ## Branch
 `feature/w06-ticket-list` (tách từ `dev`), commit cuối `2def155`. Chưa commit: `web/src/mock/data.ts`, `web/src/mock/api.ts`, `web/src/pages/TicketList.tsx`, `web/src/App.tsx`, `docs/handoff.md`, `docs/superpowers/`, và các file đã chờ từ trước (`.gitignore`, `.claude/`, `docs/templates/`).

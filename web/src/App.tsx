@@ -39,7 +39,7 @@ export default function App() {
       <Route element={guard}>
         <Route path="/devices" element={manager(<Devices />)} />
         <Route path="/tickets/new" element={manager(user && <NewTicketRoute user={user} onExpire={expire} />)} />
-        <Route path="/tickets" element={user && <TicketList role={user.role} />} />
+        <Route path="/tickets" element={user && <TicketList user={user} onExpire={expire} />} />
         <Route path="*" element={<Placeholder />} />
       </Route>
     </Routes>

@@ -73,6 +73,7 @@ W06: Danh sách phiếu
 - Trạng thái:
 + Loading: Đang tải danh sách
 + Rỗng: Không có phiếu khớp bộ lọc thì báo rõ và gợi ý bỏ lọc
++ Chưa có phiếu: Chưa có phiếu nào (ví dụ kỹ thuật viên chưa được giao) thì báo "Chưa có phiếu nào", không có nút bỏ lọc
 + Lỗi API: Báo lỗi kèm nút thử lại; hết phiên thì về W01
 - Điều kiện được thao tác: Quản lý thấy tất cả phiếu. Kỹ thuật viên chỉ thấy phiếu của mình (do server lọc, không chỉ ẩn trên giao diện)
 

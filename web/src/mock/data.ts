@@ -29,6 +29,32 @@ export const devices: Device[] = [
   { code: 'TB-006', name: 'Máy phát điện dự phòng 250kVA', location: 'Khu F - Nhà đặt máy phát độc lập' },
 ]
 
-// Bắt đầu rỗng để phiếu đầu tiên tạo ra là P001 (kịch bản SC01)
-export const tickets: Ticket[] = []
-export const events: TicketEvent[] = []
+// 6 phiếu mẫu cho W06; mốc giờ tính theo lúc tải trang để lọc "quá hạn" luôn có dữ liệu
+const H = 3600_000
+const D = 24 * H
+const at = (ms: number) => new Date(Date.now() + ms).toISOString()
+
+export const tickets: Ticket[] = [
+  { id: 'P001', deviceCode: 'TB-001', assigneeId: 'tech-a', dueAt: at(2 * D), note: 'Kiểm tra áp suất và rò rỉ', status: 'assigned' },
+  { id: 'P002', deviceCode: 'TB-002', assigneeId: 'tech-a', dueAt: at(3 * H), note: 'Đã quét QR máy', status: 'in_progress' },
+  { id: 'P003', deviceCode: 'TB-003', assigneeId: 'tech-b', dueAt: at(-2 * H), note: 'Kiểm tra tiếp điểm tủ điện', status: 'assigned' },
+  { id: 'P004', deviceCode: 'TB-004', assigneeId: 'tech-a', dueAt: at(-1 * H), note: 'Đã tải ảnh và nộp', status: 'submitted' },
+  { id: 'P005', deviceCode: 'TB-005', assigneeId: 'tech-b', dueAt: at(-2 * D), note: 'Đã duyệt bởi quản lý', status: 'approved' },
+  { id: 'P006', deviceCode: 'TB-006', assigneeId: 'tech-a', dueAt: at(9 * H), note: 'Đang kiểm tra áp suất', status: 'in_progress' },
+]
+
+export const events: TicketEvent[] = [
+  { ticketId: 'P001', actor: 'manager', action: 'tạo phiếu', at: at(-4 * H) },
+  { ticketId: 'P002', actor: 'manager', action: 'tạo phiếu', at: at(-1 * D) },
+  { ticketId: 'P002', actor: 'tech-a', action: 'bắt đầu', at: at(-2 * H) },
+  { ticketId: 'P003', actor: 'manager', action: 'tạo phiếu', at: at(-2 * D) },
+  { ticketId: 'P004', actor: 'manager', action: 'tạo phiếu', at: at(-2 * D) },
+  { ticketId: 'P004', actor: 'tech-a', action: 'bắt đầu', at: at(-1 * D) },
+  { ticketId: 'P004', actor: 'tech-a', action: 'nộp', at: at(-2 * H) },
+  { ticketId: 'P005', actor: 'manager', action: 'tạo phiếu', at: at(-4 * D) },
+  { ticketId: 'P005', actor: 'tech-b', action: 'bắt đầu', at: at(-3 * D) },
+  { ticketId: 'P005', actor: 'tech-b', action: 'nộp', at: at(-2 * D - H) },
+  { ticketId: 'P005', actor: 'manager', action: 'duyệt', at: at(-2 * D + H / 2) },
+  { ticketId: 'P006', actor: 'manager', action: 'tạo phiếu', at: at(-1 * D) },
+  { ticketId: 'P006', actor: 'tech-a', action: 'bắt đầu', at: at(-1 * H) },
+]

@@ -14,10 +14,10 @@ W01: Đăng nhập
 
 W02: Tổng quan công việc
 - Người dùng: Quản lý
-- Mục tiêu: Nhìn nhanh tình hình công việc: bao nhiêu phiếu đã giao (assigned), đang thực hiện (in_progress), chờ duyệt (submitted), hoàn tất (approved)
+- Mục tiêu: Nhìn nhanh tình hình công việc: bao nhiêu phiếu đã giao (assigned), đang thực hiện (in_progress), chờ duyệt (submitted), hoàn tất (approved), và quá hạn (hạn đã qua mà phiếu còn assigned hoặc in_progress; quá hạn là bộ đếm chéo, không cộng vào tổng)
 - Dữ liệu vào: Không có. Các con số lấy từ API danh sách phiếu, không tự tính hay tạo số liệu riêng
 - Nút chính: Bấm vào từng con số để lọc danh sách phiếu
-- Màn đi tới: W06 (đã lọc sẵn theo con số vừa bấm); menu tới W03
+- Màn đi tới: W06 (đã lọc sẵn theo con số vừa bấm: trạng thái hoặc quá hạn); menu tới W03
 - Trạng thái:
 + Loading: Hiện icon loading hoặc khung chờ cho các con số
 + Rỗng: Chưa có phiếu nào thì hiện hướng dẫn "Tạo thiết bị rồi giao phiếu" kèm nút tới W03
@@ -60,6 +60,7 @@ W05: Tạo và giao phiếu
 - Trạng thái:
 + Loading: Đang lưu thì khóa nút, không cho bấm hai lần
 + Lỗi nhập liệu: Thiếu kỹ thuật viên hoặc hạn, hoặc hạn không hợp lệ thì báo ngay tại ô đó, giữ nguyên dữ liệu đã nhập
++ Server từ chối: Thiết bị đã có phiếu chưa duyệt, người nhận không phải kỹ thuật viên hoặc hạn đã qua thì báo rõ, giữ nguyên dữ liệu đã nhập
 + Lỗi API: Báo lỗi kèm nút thử lại; phân biệt mất mạng, hết phiên, không đủ quyền
 + Thành công: Chỉ báo thành công khi server xác nhận, rồi chuyển sang W07 và hiện mã phiếu/trạng thái mới
 - Điều kiện được thao tác: Chỉ quản lý. Server kiểm lại quyền, không chỉ ẩn nút trên giao diện
@@ -80,7 +81,7 @@ W06: Danh sách phiếu
 W07: Chi tiết phiếu & lịch sử
 - Người dùng: Người có quyền với phiếu đó (quản lý, hoặc kỹ thuật viên được giao)
 - Mục tiêu: Theo dõi một phiếu: trạng thái, ảnh, độ sáng, lịch sử các sự kiện
-- Dữ liệu vào: Trạng thái, thiết bị, người nhận, hạn, ảnh, brightness và analysis_version, danh sách event (ai, lúc nào, đổi trạng thái gì, lý do)
+- Dữ liệu vào: Trạng thái, thiết bị, người nhận, hạn, tất cả ảnh, mới nhất ở trước (kèm người nộp và thời điểm nộp), ghi chú nộp, brightness và analysis_version, danh sách event (ai, lúc nào, đổi trạng thái gì, lý do)
 - Nút chính: Không có thao tác ghi. Web chủ yếu để theo dõi, việc duyệt/trả lại bắt buộc làm ở desktop (D03)
 - Màn đi tới: Quay lại màn đã mở nó: W06 (từ danh sách phiếu), W04 (từ lịch sử thiết bị) hoặc W06 (sau khi vừa tạo phiếu ở W05)
 - Trạng thái:
@@ -128,6 +129,7 @@ D01: Đăng nhập
 - Trạng thái:
 + Lỗi đăng nhập: Sai email/mật khẩu thì báo tại form, giữ nguyên email
 + Lỗi kết nối: API không trả lời thì báo rõ kèm nút thử lại và gợi ý kiểm tra địa chỉ API
++ Sai vai trò: Tài khoản không phải quản lý thì báo "Tài khoản này không dùng được app desktop", không giữ token
 + Lỗi địa chỉ API: Địa chỉ sai định dạng thì báo ngay tại ô, giữ cấu hình cũ, không gửi đăng nhập
 + Hết phiên: Hiện thông báo hết phiên và cần đăng nhập lại
 + Loading: Đang đăng nhập thì khóa nút
@@ -150,7 +152,7 @@ D02: Hàng chờ duyệt
 D03: Xem ảnh & duyệt phiếu
 - Người dùng: Quản lý
 - Mục tiêu: Kiểm tra ảnh và nội dung phiếu rồi duyệt hoặc trả lại
-- Dữ liệu vào: Thông tin phiếu, ảnh chụp, brightness, lịch sử. Khi Trả lại phải nhập lý do
+- Dữ liệu vào: Thông tin phiếu, tất cả ảnh chụp (mới nhất ở trước, kèm người nộp và thời điểm nộp), brightness, analysis_version, revision, ghi chú của kỹ thuật viên, lịch sử. Khi Trả lại phải nhập lý do
 - Nút chính: Duyệt; Trả lại
 - Màn đi tới: Sau khi duyệt/trả lại quay về D02
 - Trạng thái:
@@ -185,6 +187,7 @@ D05: Báo cáo đơn giản
 + Loading: Đang tính/tải báo cáo
 + Rỗng: Không có phiếu trong khoảng đã chọn thì báo rõ
 + Lỗi nhập liệu: Khoảng ngày sai (ngày bắt đầu sau ngày kết thúc) thì báo tại ô
++ Múi giờ: Khoảng ngày tính theo UTC, gồm cả ngày kết thúc
 + Lỗi API: Báo lỗi kèm nút thử lại
 - Điều kiện được thao tác: Chỉ quản lý
 
@@ -197,7 +200,7 @@ D06: Cấu hình & phiên bản
 - Trạng thái:
 + Lỗi nhập liệu: Địa chỉ API sai định dạng thì báo và giữ cấu hình cũ
 + Rỗng: Không áp dụng
-- Điều kiện được thao tác: Mọi người dùng đã đăng nhập. Không ghi key/token vào thư mục cài đặt
+- Điều kiện được thao tác: Người dùng đã đăng nhập ở app desktop (chỉ quản lý vào được, theo D01). Không ghi key/token vào thư mục cài đặt
 
 M01: Đăng nhập
 - Người dùng: Kỹ thuật viên
@@ -208,6 +211,7 @@ M01: Đăng nhập
 - Trạng thái:
 + Lỗi đăng nhập: Sai mật khẩu thì báo tại form, giữ nguyên email
 + Lỗi kết nối: Mất mạng/server không trả lời thì báo rõ kèm nút thử lại
++ Sai vai trò: Tài khoản không phải kỹ thuật viên thì báo "Tài khoản này không dùng được app điện thoại", không giữ token
 + Hết phiên: Hiện thông báo hết phiên và cần đăng nhập lại
 + Loading: Đang đăng nhập thì khóa nút
 + Rỗng: Không áp dụng
@@ -219,7 +223,7 @@ M02: Việc được giao
 - Mục tiêu: Xem các phiếu được giao cho mình và chọn phiếu để làm
 - Dữ liệu vào: Danh sách phiếu của mình: mã phiếu, thiết bị, trạng thái, hạn; ô tìm kiếm
 - Nút chính: Chọn phiếu; Quét QR
-- Màn đi tới: M03 (quét QR cho phiếu đang chọn)
+- Màn đi tới: M03 (quét QR cho phiếu đang chọn; quét khi chưa chọn phiếu thì app tìm phiếu mở của thiết bị đó)
 - Trạng thái:
 + Loading: Đang tải danh sách
 + Rỗng: Chưa có việc nào thì báo "Bạn chưa được giao phiếu nào"
@@ -249,6 +253,7 @@ M04: Chi tiết & bắt đầu phiếu
 - Trạng thái:
 + Loading: Khi bấm Bắt đầu thì khóa nút, không cho bấm hai lần
 + Xung đột (409): Trạng thái phiếu đã đổi thì báo và tải lại
++ Đã bị trả lại: Hiện lý do của lần trả lại gần nhất cho đến khi nộp lại
 + Lỗi API: Báo lỗi kèm nút thử lại; chỉ báo đã bắt đầu khi server xác nhận
 + Hết phiên: Về M01
 - Điều kiện được thao tác: Chỉ người được giao phiếu này. Quét QR không tự đổi trạng thái, chỉ nút Bắt đầu mới gọi start
@@ -277,7 +282,7 @@ M06: Kết quả ảnh/C++
 + Ảnh tối: Hiện cảnh báo "Ảnh khá tối, nên chụp lại", người dùng tự quyết định
 + Lỗi: Ảnh lỗi hoặc không đọc được thì báo và cho chụp lại, app không bị crash
 - Điều kiện được thao tác: Chỉ người được giao phiếu
-- Ghi chú: Ảnh tối chỉ là cảnh báo chất lượng ảnh, không phải kết luận thiết bị hỏng
+- Ghi chú: Ảnh tối chỉ là cảnh báo chất lượng ảnh, không phải kết luận thiết bị hỏng. brightness do app đo; server lưu nguyên cùng analysis_version và không chặn ảnh
 
 M07: Gửi ảnh & nộp phiếu
 - Người dùng: Kỹ thuật viên được giao phiếu
@@ -292,12 +297,12 @@ M07: Gửi ảnh & nộp phiếu
 + Ảnh không hợp lệ: Ảnh quá lớn (trên 5 MiB) hoặc sai định dạng thì báo rõ
 + Xung đột: Phiếu đã đổi (revision cũ) thì báo "Phiếu đã thay đổi", tải lại, không nộp; giữ nguyên ảnh và ghi chú
 + Gửi lại: Không tạo ảnh hay event trùng; nếu ảnh đã lưu thì chỉ gọi lại bước nộp
-- Điều kiện được thao tác: Chỉ người được giao phiếu, phiếu đang in_progress; cần ít nhất một ảnh hợp lệ mới nộp được
+- Điều kiện được thao tác: Chỉ người được giao phiếu, phiếu đang in_progress; cần ít nhất một ảnh hợp lệ mới nộp được (sau khi bị trả lại, phải có ảnh tải lên sau lần trả lại)
 
 M08: Kết quả & lịch sử
 - Người dùng: Kỹ thuật viên được giao phiếu
 - Mục tiêu: Xem phiếu đã nộp hay đã duyệt, hoặc lý do bị trả lại
-- Dữ liệu vào: Trạng thái hiện tại, lịch sử sự kiện, lý do trả lại (nếu có)
+- Dữ liệu vào: Trạng thái hiện tại, lịch sử sự kiện, lý do của lần trả lại gần nhất (nếu chưa nộp lại), ghi chú nộp
 - Nút chính: Làm bổ sung (chỉ hiện khi phiếu bị trả lại); Về danh sách
 - Màn đi tới: Làm bổ sung thì sang M04; Về danh sách thì M02
 - Trạng thái:
@@ -305,3 +310,4 @@ M08: Kết quả & lịch sử
 + Rỗng: Không áp dụng (luôn có ít nhất sự kiện tạo phiếu)
 + Lỗi API: Báo lỗi kèm nút thử lại; hết phiên thì về M01
 - Điều kiện được thao tác: Chỉ người được giao phiếu. Phiếu đã approved thì không sửa được
+- Ghi chú: Ảnh, analysis_version và revision chỉ xem ở web và desktop; M08 không hiện

@@ -6,3 +6,6 @@ assets
 node_modules/
 dist/
 settings.local.json
+_bmad/
+.claude/skills/bmad*/
+.claude/skills/bmod*/

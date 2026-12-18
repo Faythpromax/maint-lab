@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "skills": {
+    "bmad": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmad/SKILL.md",
+      "computedHash": "3acc8047d30f15a3899770ed53ac72787fd6e82e918c0be53d3595d39e479184"
+    },
+    "bmad-advanced-elicitation": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmad-advanced-elicitation/SKILL.md",
+      "computedHash": "218bfd7efa440a91fed8a763da1f4b1d4db57d630b9cbee90bb3a08dcee4e7ec"
+    },
+    "bmad-agent-analyst": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-agent-analyst/SKILL.md",
+      "computedHash": "b1388175dfbc4680a0b52f0c84d3aa65d56e4ba5f54d31e475bfa9cba4233eec"
+    },
+    "bmad-agent-architect": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-agent-architect/SKILL.md",
+      "computedHash": "fffc48ccc5ae620dcb85d46dfc99655c49d1c8cb3d6f66181d2146a1f5754002"
+    },
+    "bmad-agent-dev": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-agent-dev/SKILL.md",
+      "computedHash": "3ddc69bccee394527ca559b7bc0b354c6bff88f604573177f0254ecd9bca6309"
+    },
+    "bmad-agent-pm": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-agent-pm/SKILL.md",
+      "computedHash": "201cffc19f8528307172acdcec334145e3c11a1239eafa197ec62532ed3d2307"
+    },
+    "bmad-agent-po": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-agent-po/SKILL.md",
+      "computedHash": "cbb42abd98ad844ca4f21ba657560d1ecd33e7a6f2b6bcf76387109e6fd91673"
+    },
+    "bmad-agent-ux-designer": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-agent-ux-designer/SKILL.md",
+      "computedHash": "b806304f85eed4772b06eab47995adc9a74dbd1e13aeb7a140d5ad253e320de2"
+    },
+    "bmad-brainstorming": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmad-brainstorming/SKILL.md",
+      "computedHash": "d39a0ab6d577ddea62d5738b0b3ebf5b66b6532b9f68f7cfa610cf216116ebfd"
+    },
+    "bmad-build": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-build/SKILL.md",
+      "computedHash": "4b09bbd12441e60d811fc62a6ceb065f20a4d4b1dfe99edba2498e0a9e784f3c"
+    },
+    "bmad-build-auto": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-build-auto/SKILL.md",
+      "computedHash": "58029669548237560494cc840a749f4b424b65b2e5cfbf24c905d4eb56af50eb"
+    },
+    "bmad-code-review": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-code-review/SKILL.md",
+      "computedHash": "76d6775f65b4c69ca7c1dbd91971d730c49026b092e79afd73e69bc12d62d790"
+    },
+    "bmad-customize": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmad-customize/SKILL.md",
+      "computedHash": "9df8cdc5b4055b72afda318df39a3391fc7ac3f44d460fe54c39c852f3eca2b8"
+    },
+    "bmad-deep-recon": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmad-deep-recon/SKILL.md",
+      "computedHash": "b1d59fa9efc02f2fca0662762bc755c6dfebb2834a7b437aa7d925f82cb4ae72"
+    },
+    "bmad-facilitate": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmad-facilitate/SKILL.md",
+      "computedHash": "5470eac85ba61be00f5e7519d5a039a8bf0739d3a109864cf47188e9c9fe8051"
+    },
+    "bmad-forge-idea": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmad-forge-idea/SKILL.md",
+      "computedHash": "60770ac1af448f215f2db652e30a8ded01215e390f3c273f1cd15ecc7fb32a28"
+    },
+    "bmad-ingest": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmad-ingest/SKILL.md",
+      "computedHash": "bf4b0a9fb643b25f552f93e0813aee3c38a5ebef5b5dd8aa1054e4f14f5def49"
+    },
+    "bmad-party-mode": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmad-party-mode/SKILL.md",
+      "computedHash": "a56941ef2e317994f6d167ef777462d44b712c7512f55ec4ae95e3087bb4c824"
+    },
+    "bmad-project-context": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-project-context/SKILL.md",
+      "computedHash": "9362b9ef477b52137a4146531bd93ed80729a362d23b58874427855684082f46"
+    },
+    "bmad-qa-generate-e2e-tests": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-qa-generate-e2e-tests/SKILL.md",
+      "computedHash": "2f3a92c0ad02079452af24e8e09f5211aa4048ba4c8799b2ab61a369b185c448"
+    },
+    "bmad-retrospective": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-retrospective/SKILL.md",
+      "computedHash": "a7cef38006fd4c1cf086b011c555832f83edca87b97a87c4b48f888c1bc5e486"
+    },
+    "bmad-review": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmad-review/SKILL.md",
+      "computedHash": "788341bd8b0595ad746dd7348bd2a195b64c44e2ed60b0d395e75e11df4514f5"
+    },
+    "bmad-shard-pro": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmad-shard-pro/SKILL.md",
+      "computedHash": "f17499eaf0e4f33d6143fd5ff9e7410bec13104a8c86991b69223dae758afa92"
+    },
+    "bmad-walkthrough": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-walkthrough/SKILL.md",
+      "computedHash": "cbb6053a8372413192f55c9bb72df70b93a634dd6679945008ecd2c2aa652902"
+    },
+    "bmod-core-tools": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmod-core-tools/SKILL.md",
+      "computedHash": "28241062dacf0fa6995c1bfcd755f093ed332ebbda493b66a3e1168e32d7012b"
+    },
+    "bmod-method": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmod-method/SKILL.md",
+      "computedHash": "468eb3080716a27d86c3f1435e492f4aa4bb4a3b9ab3d21f9bd0607a6b9a027c"
+    }
+  }
+}

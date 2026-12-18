@@ -12,11 +12,11 @@
 
 ## SC01 · Tạo thiết bị và giao phiếu
 
-**Đường đi:** W01 → W03 → W04 → W05 → W07
+**Đường đi:** W01 → W02 → W03 → W04 → W05 → W07
 
 | # | Ai | Màn | Việc làm | Kết quả |
 |---|----|-----|----------|---------|
-| 1 | manager | W01 | Đăng nhập | Vào web theo quyền manager |
+| 1 | manager | W01 | Đăng nhập | Vào W02, màn đầu của manager |
 | 2 | manager | W03, W04 | Tạo thiết bị TB-001, mở chi tiết, tải QR | Có thiết bị + QR (QR chỉ chứa mã/ID thiết bị). Chưa có phiếu |
 | 3 | manager | W05 | Chọn TB-001, tech-a, hạn; bấm lưu | Tạo P001, status `assigned` |
 | 4 | manager | W07 | Xem phiếu vừa tạo | Có 1 event "tạo phiếu", actor = manager |
@@ -24,6 +24,8 @@
 **Kiểm tra:**
 - Thiếu kỹ thuật viên hoặc hạn → báo lỗi tại ô nhập, không lưu.
 - tech-a thấy P001 ở M02; tech-b không thấy.
+- W02 hiện số phiếu theo trạng thái và số phiếu quá hạn; bấm một số thì mở W06 đã lọc.
+- Thiết bị đã có phiếu chưa `approved`, người nhận không phải kỹ thuật viên hoặc hạn đã qua → server từ chối giao.
 
 ---
 
@@ -45,6 +47,9 @@
 - QR của thiết bị khác → báo lệch, không gắn vào P001.
 - Ảnh tối chỉ là cảnh báo, không kết luận thiết bị hỏng.
 - Không dùng ảnh gắn sẵn thay camera thật.
+- Ảnh từ 5 MiB trở xuống hợp lệ; ảnh lớn hơn 5 MiB → 413; không phải JPEG hoặc PNG → 422.
+- Sau khi nộp, web W07 và desktop D02/D03 thấy cùng ảnh, `analysis_version` và revision; M08 hiện cùng trạng thái và lịch sử (không hiện ảnh, `analysis_version`, revision).
+- Server lưu nguyên `brightness` và `analysis_version` do mobile gửi cùng ảnh.
 
 ---
 
@@ -56,11 +61,11 @@
 |---|----|-----|----------|---------|
 | 1 | manager | D01, D02 | Đăng nhập desktop, mở hàng chờ duyệt | Thấy P001 (submitted) |
 | 2 | manager | D03 | Xem ảnh, nội dung, lịch sử | Ảnh tải được qua API có đăng nhập |
-| 3 | manager | D03 | Bấm **Duyệt** | `submitted → approved`, đúng 1 event, actor = manager |
-| 4 | manager / tech-a | W06, W07, M08 | Làm mới | Cả ba nơi hiện `approved`, cùng ảnh, cùng lịch sử |
+| 3 | manager | D03 | Bấm **Duyệt** (kèm `expectedRevision`) | `submitted → approved`, đúng 1 event, actor = manager |
+| 4 | manager / tech-a | W06, W07, M08 | Làm mới | W06/W07 hiện `approved`, cùng ảnh, cùng lịch sử; M08 hiện `approved` và cùng lịch sử |
 
 **Kiểm tra:**
-- Bấm duyệt hai lần hoặc dùng dữ liệu cũ → không tạo thêm lần duyệt.
+- Bấm duyệt hai lần (cùng `requestId`) → trả kết quả cũ; dùng `expectedRevision` cũ → 409 "Phiếu đã thay đổi"; cả hai không tạo thêm lần duyệt.
 
 ---
 
@@ -72,7 +77,7 @@
 |---|----|-----|----------|---------|
 | 1 | manager | D03 | Bấm **Trả lại** + nhập lý do | `submitted → in_progress`. Lý do rỗng → không cho |
 | 2 | tech-a | M08, M04 | Xem lý do bị trả | Thấy lý do |
-| 3 | tech-a | M05, M07 | Chụp thêm, gửi lại, nộp lại | `in_progress → submitted` |
+| 3 | tech-a | M05, M07 | Chụp ít nhất một ảnh mới, tải lên, nộp lại | `in_progress → submitted`; không có ảnh mới thì server từ chối nộp |
 | 4 | manager | D03 | Duyệt | `approved` |
 
 **Kiểm tra:**
@@ -89,7 +94,8 @@
 | 1 | Mất mạng lúc gửi ở M07 | **Không** báo "đã nộp"; giữ ảnh/ghi chú; có nút **Thử lại** |
 | 2 | Có mạng lại, bấm Thử lại | Gửi được, không trùng ảnh/event |
 | 3 | Token hết hạn | Đăng nhập lại rồi gửi tiếp được |
-| 4 | Server đã lưu nhưng app không nhận phản hồi | Kiểm tra lại trạng thái, không gửi trùng vô hạn |
+| 4 | Server đã lưu nhưng app không nhận phản hồi | Gửi lại cùng `requestId`, nhận kết quả cũ, không tạo ảnh hay event trùng |
+| 5 | Token hết hạn khi đang xem ở web/desktop (W07, D03) | Về W01/D01 để đăng nhập lại; không hiểu là ảnh hỏng |
 
 *Ngoài phạm vi: tự động đồng bộ offline chạy nền.*
 
@@ -101,10 +107,14 @@
 
 | # | Tình huống | Kết quả mong đợi |
 |---|------------|------------------|
-| 1 | tech-b nhập thẳng ID của P001 | Server trả 403/404; không thấy ảnh/lịch sử |
+| 1 | tech-b nhập thẳng ID của P001 | Server trả 404; không thấy ảnh/lịch sử |
 | 2 | tech-a đang làm P001 (TB-001) nhưng quét QR TB-002 | Báo lệch thiết bị; không tự start/submit |
-| 3 | Technician gọi lệnh duyệt, hoặc tự sửa role trong request | Server từ chối |
+| 3 | Technician gọi lệnh duyệt, hoặc gửi role khác trong body | Server bỏ qua role trong body, dùng role của phiên; lệnh duyệt vẫn bị từ chối (403) |
 | 4 | Chưa đăng nhập mà gọi API | Server trả 401 |
+| 5 | Manager gọi Bắt đầu, tải ảnh hoặc nộp; technician giao phiếu hoặc sửa thiết bị | Server từ chối (403) |
+| 6 | tech-b tải trực tiếp nội dung ảnh của P001 | Server từ chối (404) |
+| 7 | Gọi Bắt đầu khi phiếu đã `in_progress`, hoặc nộp khi còn `assigned` | Server từ chối (409), không ghi event |
+| 8 | tech-a đăng nhập app desktop (D01), hoặc manager đăng nhập app mobile (M01) | App từ chối vào, không giữ token |
 
 *Ẩn nút trên giao diện chưa phải bảo mật; server phải tự kiểm tra.*
 
@@ -127,3 +137,5 @@
 | Trạng thái | Trước → sau |
 | Response / event | Kết quả API, event, actor, thời điểm |
 | Bằng chứng | Ảnh chụp, log, video (đã che dữ liệu nhạy cảm) |
+
+Thành công trên một ảnh prototype chưa chứng minh dữ liệu đã được lưu.

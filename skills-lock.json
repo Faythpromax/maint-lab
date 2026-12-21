@@ -99,6 +99,13 @@
       "skillPath": "skills/core-tools/bmad-deep-recon/SKILL.md",
       "computedHash": "b1d59fa9efc02f2fca0662762bc755c6dfebb2834a7b437aa7d925f82cb4ae72"
     },
+    "bmad-eval": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/toolsmith/bmad-eval/SKILL.md",
+      "computedHash": "1a9453b7b5e44c2cefb4bce56bc21aff3185881c08416c737fd0d0f284f0647e"
+    },
     "bmad-facilitate": {
       "source": "bmad-code-org/BMAD-METHOD",
       "ref": "v7.2.1",
@@ -162,6 +169,13 @@
       "skillPath": "skills/core-tools/bmad-shard-pro/SKILL.md",
       "computedHash": "f17499eaf0e4f33d6143fd5ff9e7410bec13104a8c86991b69223dae758afa92"
     },
+    "bmad-toolsmith": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/toolsmith/bmad-toolsmith/SKILL.md",
+      "computedHash": "8e1a3a186e9839fa7e6672fd89a8705ec1fb21acc5e097c5b2af9704a35f65a2"
+    },
     "bmad-walkthrough": {
       "source": "bmad-code-org/BMAD-METHOD",
       "ref": "v7.2.1",
@@ -182,6 +196,13 @@
       "sourceType": "github",
       "skillPath": "skills/method/bmod-method/SKILL.md",
       "computedHash": "468eb3080716a27d86c3f1435e492f4aa4bb4a3b9ab3d21f9bd0607a6b9a027c"
+    },
+    "bmod-toolsmith": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "ref": "v7.2.1",
+      "sourceType": "github",
+      "skillPath": "skills/toolsmith/bmod-toolsmith/SKILL.md",
+      "computedHash": "addadea25246a8a0fb572970a95215099f4932b7b77e5ce2217b112900d4bcf8"
     }
   }
 }

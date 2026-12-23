@@ -4,7 +4,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "test": "vitest run",
+    "test": "vitest run --no-file-parallelism",
     "migrate": "tsx src/db/migrate.ts",
     "seed": "tsx seed/seed.ts"
   },

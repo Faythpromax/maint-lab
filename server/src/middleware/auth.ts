@@ -30,5 +30,9 @@ export const requireUser: RequestHandler = async (req, _res, next) => {
 };
 
 // Chạy sau requireUser
+export const requireTechnician: RequestHandler = (req, _res, next) =>
+  next(req.role === "technician" ? undefined : new AppError(403, "forbidden", "Bạn không có quyền thực hiện thao tác này"));
+
+// Chạy sau requireUser
 export const requireManager: RequestHandler = (req, _res, next) =>
   next(req.role === "manager" ? undefined : new AppError(403, "forbidden", "Bạn không có quyền thực hiện thao tác này"));

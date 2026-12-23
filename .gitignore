@@ -9,3 +9,4 @@ settings.local.json
 _bmad/
 .claude/skills/bmad*/
 .claude/skills/bmod*/
+server/uploads/

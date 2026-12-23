@@ -1,4 +1,6 @@
 import "dotenv/config";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 const schema = z.object({
@@ -9,6 +11,7 @@ const schema = z.object({
   JWT_AUDIENCE: z.string().min(1),
   JWT_EXPIRES_IN: z.string().min(1).default("8h"),
   SEED_PASSWORD: z.string().min(1).optional(),
+  UPLOAD_DIR: z.string().min(1).default("uploads"),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -39,4 +42,6 @@ export const config = {
   jwtAudience: env.JWT_AUDIENCE,
   jwtExpiresIn: env.JWT_EXPIRES_IN,
   seedPassword: env.SEED_PASSWORD,
+  // Tương đối với server/ (cha của src/ hoặc dist/), không theo cwd
+  uploadDir: resolve(fileURLToPath(new URL("..", import.meta.url)), env.UPLOAD_DIR),
 };

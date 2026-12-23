@@ -1,9 +1,15 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
+import multer from "multer";
+import type pg from "pg";
 import { z } from "zod";
 import { pool } from "../db/pool.js";
-import { requireAuth, requireManager, requireUser } from "../middleware/auth.js";
+import { requireAuth, requireManager, requireTechnician, requireUser } from "../middleware/auth.js";
 import { jsonBody, parseBody, text } from "../middleware/body.js";
 import { AppError } from "../middleware/errors.js";
+import { ownInspection, runAction, sha256 } from "../services/actions.js";
+import {
+  checkImage, invalidImage, isoCreatedAt, MAX_PHOTO_BYTES, MAX_PHOTOS, photoJson, removeFile, saveFile,
+} from "../services/photos.js";
 
 const createBody = z.object({
   assetId: z.uuid(),
@@ -15,37 +21,61 @@ const createBody = z.object({
   note: text(2000).default(""),
 });
 
-const select = `
+const startBody = z.object({ expectedRevision: z.int().min(1), requestId: text(100).min(1) });
+
+// Trường multipart luôn là chuỗi; Number("") là 0 nên phải chặn chuỗi rỗng trước
+const photoBody = z.object({
+  requestId: text(100).min(1),
+  brightness: z.string().trim().min(1).transform(Number).pipe(z.number().min(0).max(255)).optional(),
+  analysisVersion: text(50).transform((s) => s || null).optional(),
+});
+
+const select = (extra = "") => `
   SELECT i.id, i.code, i.status, i.revision, i.due_at AS "dueAt", i.note, i.created_at AS "createdAt",
     (SELECT max(created_at) FROM inspection_events WHERE inspection_id = i.id AND to_status = 'submitted') AS "submittedAt",
     (SELECT max(created_at) FROM inspection_events WHERE inspection_id = i.id AND to_status = 'approved') AS "approvedAt",
     json_build_object('id', a.id, 'code', a.code, 'name', a.name, 'location', a.location) AS asset,
-    json_build_object('id', u.id, 'name', u.display_name, 'email', u.email) AS assignee
+    json_build_object('id', u.id, 'name', u.display_name, 'email', u.email) AS assignee${extra}
   FROM inspections i
   JOIN assets a ON a.id = i.asset_id
   JOIN users u ON u.id = i.assigned_to`;
 
+// Một câu duy nhất để events, photos không lệch revision
+const history = `,
+    (SELECT coalesce(json_agg(json_build_object('id', e.id, 'from', e.from_status, 'to', e.to_status, 'reason', e.reason,
+        'actor', json_build_object('id', eu.id, 'name', eu.display_name, 'email', eu.email), 'createdAt', e.created_at)
+        ORDER BY e.created_at, e.id), '[]')
+      FROM inspection_events e JOIN users eu ON eu.id = e.actor_id WHERE e.inspection_id = i.id) AS events,
+    (SELECT coalesce(json_agg(${photoJson} ORDER BY p.created_at DESC, p.id), '[]')
+      FROM photos p JOIN users pu ON pu.id = p.created_by WHERE p.inspection_id = i.id) AS photos`;
+
 // Phiếu người khác và id không tồn tại cùng trả 404
-async function detail(id: string, userId: string, isManager: boolean) {
+async function detail(id: string, userId: string, isManager: boolean, db: pg.Pool | pg.PoolClient = pool) {
   // PostgreSQL không nhận NUL trong text
   if (id.includes("\0")) throw new AppError(404, "not_found", "Không tìm thấy");
-  const { rows } = await pool.query(`${select} WHERE i.id::text = $1 AND ($2 OR i.assigned_to = $3)`, [id, isManager, userId]);
+  const { rows } = await db.query(`${select(history)} WHERE i.id::text = $1 AND ($2 OR i.assigned_to = $3)`, [id, isManager, userId]);
   if (!rows[0]) throw new AppError(404, "not_found", "Không tìm thấy");
-  const events = await pool.query(
-    `SELECT e.id, e.from_status AS "from", e.to_status AS "to", e.reason,
-       json_build_object('id', u.id, 'name', u.display_name, 'email', u.email) AS actor,
-       e.created_at AS "createdAt"
-     FROM inspection_events e JOIN users u ON u.id = e.actor_id
-     WHERE e.inspection_id = $1 ORDER BY e.created_at, e.id`,
-    [rows[0].id],
-  );
-  return { ...rows[0], events: events.rows };
+  return { ...rows[0], events: rows[0].events.map(isoCreatedAt), photos: rows[0].photos.map(isoCreatedAt) };
 }
+
+// Chặn người không được giao trước khi đọc body; runAction kiểm lại sau khi khóa
+const requireAssignee: RequestHandler = async (req, _res, next) => {
+  await ownInspection(pool, req.params.id as string, req.userId!);
+  next();
+};
+
+const multipart = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PHOTO_BYTES, files: 1, fields: 3 } }).single("file");
+// Gồm cả lỗi busboy khi multipart hỏng (không phải MulterError)
+const receiveFile: RequestHandler = (req, res, next) =>
+  multipart(req, res, (err?: unknown) => {
+    if (!err) return next();
+    next((err as { code?: string }).code === "LIMIT_FILE_SIZE" ? new AppError(413, "payload_too_large", "Ảnh quá 5 MiB") : invalidImage());
+  });
 
 export const inspectionsRouter = Router();
 
 inspectionsRouter.get("/inspections", requireAuth, requireUser, async (req, res) => {
-  const { rows } = await pool.query(`${select} WHERE $1 OR i.assigned_to = $2 ORDER BY i.due_at, i.code`, [req.role === "manager", req.userId]);
+  const { rows } = await pool.query(`${select()} WHERE $1 OR i.assigned_to = $2 ORDER BY i.due_at, i.code`, [req.role === "manager", req.userId]);
   res.json(rows);
 });
 
@@ -85,4 +115,59 @@ inspectionsRouter.post("/inspections", requireAuth, requireUser, requireManager,
     client.release();
   }
   res.status(201).json(await detail(id, req.userId!, true));
+});
+
+const writeGuards = [requireAuth, requireUser, requireTechnician, requireAssignee];
+
+inspectionsRouter.post("/inspections/:id/start", ...writeGuards, jsonBody, async (req, res) => {
+  const { expectedRevision, requestId } = parseBody(startBody, req.body);
+  const userId = req.userId!;
+  const result = await runAction(
+    { userId, action: "start", requestId, inspectionId: req.params.id as string, payload: [expectedRevision], status: 200 },
+    async (client, inspection) => {
+      if (inspection.revision !== expectedRevision) throw new AppError(409, "revision_mismatch", "Phiếu đã thay đổi, hãy tải lại");
+      if (inspection.status !== "assigned") throw new AppError(409, "invalid_state", "Phiếu không ở trạng thái chờ bắt đầu");
+      await client.query("UPDATE inspections SET status = 'in_progress', revision = revision + 1 WHERE id = $1", [inspection.id]);
+      // clock_timestamp(): now() là giờ bắt đầu transaction, sai thứ tự khi phải chờ khóa
+      await client.query(
+        `INSERT INTO inspection_events (inspection_id, actor_id, from_status, to_status, request_id, created_at)
+         VALUES ($1,$2,'assigned','in_progress',$3,clock_timestamp())`,
+        [inspection.id, userId, requestId],
+      );
+      return detail(inspection.id, userId, false, client);
+    },
+  );
+  res.json(result);
+});
+
+inspectionsRouter.post("/inspections/:id/photos", ...writeGuards, receiveFile, async (req, res) => {
+  const { requestId, brightness = null, analysisVersion = null } = parseBody(photoBody, req.body);
+  const file = req.file;
+  if (!file) throw invalidImage();
+  // Giải mã trước transaction: không giữ khóa phiếu lúc tốn CPU
+  const { width, height } = await checkImage(file.buffer, file.mimetype);
+  const userId = req.userId!;
+  let key: string | undefined;
+  const result = await runAction(
+    {
+      userId, action: "photo", requestId, inspectionId: req.params.id as string, status: 201,
+      payload: [sha256(file.buffer), file.mimetype, brightness, analysisVersion],
+    },
+    async (client, inspection) => {
+      if (inspection.status !== "in_progress") throw new AppError(409, "invalid_state", "Chỉ tải ảnh khi phiếu đang thực hiện");
+      const taken = await client.query("SELECT count(*)::int AS n FROM photos WHERE inspection_id = $1", [inspection.id]);
+      if (taken.rows[0].n >= MAX_PHOTOS) throw new AppError(422, "too_many_photos", `Mỗi phiếu tối đa ${MAX_PHOTOS} ảnh`);
+      key = await saveFile(file.buffer);
+      const inserted = await client.query(
+        `INSERT INTO photos (inspection_id, storage_key, mime_type, size_bytes, width, height, brightness, analysis_version, created_by, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,clock_timestamp()) RETURNING id`,
+        [inspection.id, key, file.mimetype, file.size, width, height, brightness, analysisVersion, userId],
+      );
+      const photo = await client.query(`SELECT ${photoJson} AS photo FROM photos p JOIN users pu ON pu.id = p.created_by WHERE p.id = $1`, [inserted.rows[0].id]);
+      const updated = await client.query("UPDATE inspections SET revision = revision + 1 WHERE id = $1 RETURNING revision", [inspection.id]);
+      return { photo: isoCreatedAt(photo.rows[0].photo), revision: updated.rows[0].revision };
+    },
+    async () => key && removeFile(key),
+  );
+  res.status(201).json(result);
 });

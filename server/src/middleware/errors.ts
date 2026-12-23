@@ -27,5 +27,6 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   else if (err?.type === "entity.too.large") { status = 413; code = "payload_too_large"; message = "Nội dung gửi lên quá lớn"; }
   else if (err instanceof SyntaxError && "status" in err) { status = 422; code = "invalid_body"; message = "Nội dung gửi lên không đọc được"; }
   else console.error(req.requestId, err instanceof Error ? err.message : "lỗi không rõ");
-  res.status(status).json({ code, message, requestId: req.requestId });
+  // type(): route có thể đã đặt Content-Type của ảnh
+  res.status(status).type("json").json({ code, message, requestId: req.requestId });
 };

@@ -6,7 +6,7 @@ import { pool } from "../db/pool.js";
 import { requireAuth, requireManager, requireTechnician, requireUser } from "../middleware/auth.js";
 import { jsonBody, parseBody, text } from "../middleware/body.js";
 import { AppError } from "../middleware/errors.js";
-import { ownInspection, runAction, sha256 } from "../services/actions.js";
+import { checkState, ownInspection, runAction, sha256, transition } from "../services/actions.js";
 import {
   checkImage, invalidImage, isoCreatedAt, MAX_PHOTO_BYTES, MAX_PHOTOS, photoJson, removeFile, saveFile,
 } from "../services/photos.js";
@@ -21,7 +21,9 @@ const createBody = z.object({
   note: text(2000).default(""),
 });
 
-const startBody = z.object({ expectedRevision: z.int().min(1), requestId: text(100).min(1) });
+const commandBody = z.object({ expectedRevision: z.int().min(1), requestId: text(100).min(1) });
+const submitBody = commandBody.extend({ note: text(2000).default("") });
+const rejectBody = commandBody.extend({ reason: text(2000).min(1) });
 
 // Trường multipart luôn là chuỗi; Number("") là 0 nên phải chặn chuỗi rỗng trước
 const photoBody = z.object({
@@ -58,9 +60,21 @@ async function detail(id: string, userId: string, isManager: boolean, db: pg.Poo
   return { ...rows[0], events: rows[0].events.map(isoCreatedAt), photos: rows[0].photos.map(isoCreatedAt) };
 }
 
-// Chặn người không được giao trước khi đọc body; runAction kiểm lại sau khi khóa
-const requireAssignee: RequestHandler = async (req, _res, next) => {
-  await ownInspection(pool, req.params.id as string, req.userId!);
+// Giới hạn ảnh và điều kiện nộp chỉ tính ảnh tải sau lần trả lại gần nhất (ADR 0009).
+// So ngay trong SQL: qua JS thì mất microsecond
+async function countPhotos(client: pg.PoolClient, inspectionId: string): Promise<number> {
+  const { rows } = await client.query(
+    `SELECT count(*)::int AS n FROM photos WHERE inspection_id = $1 AND created_at > coalesce(
+       (SELECT max(created_at) FROM inspection_events WHERE inspection_id = $1 AND from_status = 'submitted' AND to_status = 'in_progress'),
+       '-infinity')`,
+    [inspectionId],
+  );
+  return rows[0].n;
+}
+
+// Chặn id lạ và người không được giao trước khi đọc body; runAction kiểm lại sau khi khóa
+const requireInspection: RequestHandler = async (req, _res, next) => {
+  await ownInspection(pool, req.params.id as string, req.role === "manager" ? null : req.userId!);
   next();
 };
 
@@ -117,24 +131,61 @@ inspectionsRouter.post("/inspections", requireAuth, requireUser, requireManager,
   res.status(201).json(await detail(id, req.userId!, true));
 });
 
-const writeGuards = [requireAuth, requireUser, requireTechnician, requireAssignee];
+const writeGuards = [requireAuth, requireUser, requireTechnician, requireInspection];
+const managerGuards = [requireAuth, requireUser, requireManager, requireInspection];
 
 inspectionsRouter.post("/inspections/:id/start", ...writeGuards, jsonBody, async (req, res) => {
-  const { expectedRevision, requestId } = parseBody(startBody, req.body);
+  const { expectedRevision, requestId } = parseBody(commandBody, req.body);
   const userId = req.userId!;
   const result = await runAction(
     { userId, action: "start", requestId, inspectionId: req.params.id as string, payload: [expectedRevision], status: 200 },
     async (client, inspection) => {
-      if (inspection.revision !== expectedRevision) throw new AppError(409, "revision_mismatch", "Phiếu đã thay đổi, hãy tải lại");
-      if (inspection.status !== "assigned") throw new AppError(409, "invalid_state", "Phiếu không ở trạng thái chờ bắt đầu");
-      await client.query("UPDATE inspections SET status = 'in_progress', revision = revision + 1 WHERE id = $1", [inspection.id]);
-      // clock_timestamp(): now() là giờ bắt đầu transaction, sai thứ tự khi phải chờ khóa
-      await client.query(
-        `INSERT INTO inspection_events (inspection_id, actor_id, from_status, to_status, request_id, created_at)
-         VALUES ($1,$2,'assigned','in_progress',$3,clock_timestamp())`,
-        [inspection.id, userId, requestId],
-      );
+      checkState(inspection, expectedRevision, "assigned", "Phiếu không ở trạng thái chờ bắt đầu");
+      await transition(client, inspection, userId, requestId, "in_progress");
       return detail(inspection.id, userId, false, client);
+    },
+  );
+  res.json(result);
+});
+
+inspectionsRouter.post("/inspections/:id/submit", ...writeGuards, jsonBody, async (req, res) => {
+  const { expectedRevision, requestId, note } = parseBody(submitBody, req.body);
+  const userId = req.userId!;
+  const result = await runAction(
+    { userId, action: "submit", requestId, inspectionId: req.params.id as string, payload: [expectedRevision, note], status: 200 },
+    async (client, inspection) => {
+      checkState(inspection, expectedRevision, "in_progress", "Phiếu không ở trạng thái đang thực hiện");
+      if (!(await countPhotos(client, inspection.id))) throw new AppError(422, "photo_required", "Cần tải ảnh trước khi nộp");
+      await transition(client, inspection, userId, requestId, "submitted", note || null);
+      return detail(inspection.id, userId, false, client);
+    },
+  );
+  res.json(result);
+});
+
+inspectionsRouter.post("/inspections/:id/approve", ...managerGuards, jsonBody, async (req, res) => {
+  const { expectedRevision, requestId } = parseBody(commandBody, req.body);
+  const userId = req.userId!;
+  const result = await runAction(
+    { userId, action: "approve", requestId, inspectionId: req.params.id as string, payload: [expectedRevision], status: 200, asManager: true },
+    async (client, inspection) => {
+      checkState(inspection, expectedRevision, "submitted", "Phiếu không ở trạng thái chờ duyệt");
+      await transition(client, inspection, userId, requestId, "approved");
+      return detail(inspection.id, userId, true, client);
+    },
+  );
+  res.json(result);
+});
+
+inspectionsRouter.post("/inspections/:id/reject", ...managerGuards, jsonBody, async (req, res) => {
+  const { expectedRevision, requestId, reason } = parseBody(rejectBody, req.body);
+  const userId = req.userId!;
+  const result = await runAction(
+    { userId, action: "reject", requestId, inspectionId: req.params.id as string, payload: [expectedRevision, reason], status: 200, asManager: true },
+    async (client, inspection) => {
+      checkState(inspection, expectedRevision, "submitted", "Phiếu không ở trạng thái chờ duyệt");
+      await transition(client, inspection, userId, requestId, "in_progress", reason);
+      return detail(inspection.id, userId, true, client);
     },
   );
   res.json(result);
@@ -155,8 +206,7 @@ inspectionsRouter.post("/inspections/:id/photos", ...writeGuards, receiveFile, a
     },
     async (client, inspection) => {
       if (inspection.status !== "in_progress") throw new AppError(409, "invalid_state", "Chỉ tải ảnh khi phiếu đang thực hiện");
-      const taken = await client.query("SELECT count(*)::int AS n FROM photos WHERE inspection_id = $1", [inspection.id]);
-      if (taken.rows[0].n >= MAX_PHOTOS) throw new AppError(422, "too_many_photos", `Mỗi phiếu tối đa ${MAX_PHOTOS} ảnh`);
+      if ((await countPhotos(client, inspection.id)) >= MAX_PHOTOS) throw new AppError(422, "too_many_photos", `Mỗi lượt nộp tối đa ${MAX_PHOTOS} ảnh`);
       key = await saveFile(file.buffer);
       const inserted = await client.query(
         `INSERT INTO photos (inspection_id, storage_key, mime_type, size_bytes, width, height, brightness, analysis_version, created_by, created_at)

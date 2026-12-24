@@ -1,7 +1,7 @@
 # 0008 — Idempotency cho lệnh ghi phiếu và cách lưu ảnh
 
 - **Ngày:** 2026-12-23
-- **Trạng thái:** đang áp dụng (duyệt cùng plan lượt 1 của MLB-15, 2026-12-24)
+- **Trạng thái:** đang áp dụng (duyệt cùng plan lượt 1 của MLB-15, 2026-12-24), trừ mục 6 được [0009](0009-ghi-chu-nop-va-gioi-han-anh.md) thay
 - **Nguồn:** `docs/product-spec.md` (REQ-20, 25, 32, 64, 67, 69, 73, 76); PDF bài 11 và mẫu R05; mục "Chưa chốt" của ADR 0006
 - **Phạm vi:** `server/`
 - **Thay thế:** không có. Bổ sung cho [0006](0006-backend-express-postgres.md).

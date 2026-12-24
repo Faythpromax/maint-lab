@@ -8,17 +8,33 @@ export type Locked = { id: string; status: string; revision: number };
 
 export const sha256 = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 
-// Không phải người được giao và id không tồn tại cùng trả 404
-export async function ownInspection(db: pg.Pool | pg.PoolClient, id: string, userId: string, lock = false): Promise<Locked> {
+// Không phải người được giao và id không tồn tại cùng trả 404. userId null: manager, không lọc theo người được giao
+export async function ownInspection(db: pg.Pool | pg.PoolClient, id: string, userId: string | null, lock = false): Promise<Locked> {
   // PostgreSQL không nhận NUL trong text
   const { rows } = id.includes("\0")
     ? { rows: [] }
-    : await db.query(`SELECT id, status, revision FROM inspections WHERE id::text = $1 AND assigned_to = $2${lock ? " FOR UPDATE" : ""}`, [id, userId]);
+    : await db.query(`SELECT id, status, revision FROM inspections WHERE id::text = $1 AND ($2::uuid IS NULL OR assigned_to = $2)${lock ? " FOR UPDATE" : ""}`, [id, userId]);
   if (!rows[0]) throw new AppError(404, "not_found", "Không tìm thấy");
   return rows[0];
 }
 
-type Action = { userId: string; action: string; requestId: string; inspectionId: string; payload: unknown[]; status: number };
+type Action = { userId: string; action: string; requestId: string; inspectionId: string; payload: unknown[]; status: number; asManager?: boolean };
+
+export function checkState(i: Locked, expectedRevision: number, status: string, message: string) {
+  if (i.revision !== expectedRevision) throw new AppError(409, "revision_mismatch", "Phiếu đã thay đổi, hãy tải lại");
+  if (i.status !== status) throw new AppError(409, "invalid_state", message);
+}
+
+// Đổi trạng thái: revision + 1 và đúng một event
+export async function transition(client: pg.PoolClient, i: Locked, actorId: string, requestId: string, to: string, reason: string | null = null) {
+  await client.query("UPDATE inspections SET status = $2, revision = revision + 1 WHERE id = $1", [i.id, to]);
+  // clock_timestamp(): now() là giờ bắt đầu transaction, sai thứ tự khi phải chờ khóa
+  await client.query(
+    `INSERT INTO inspection_events (inspection_id, actor_id, from_status, to_status, reason, request_id, created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,clock_timestamp())`,
+    [i.id, actorId, i.status, to, reason, requestId],
+  );
+}
 
 // `run` kiểm revision/trạng thái, ghi dữ liệu và trả body; `undo` dọn thứ nằm ngoài DB khi transaction hỏng
 export async function runAction(
@@ -30,7 +46,7 @@ export async function runAction(
   let committing = false;
   try {
     await client.query("BEGIN");
-    const inspection = await ownInspection(client, a.inspectionId, a.userId, true);
+    const inspection = await ownInspection(client, a.inspectionId, a.asManager ? null : a.userId, true);
     const hash = sha256(JSON.stringify([inspection.id, ...a.payload]));
     const receipt = await client.query(
       "SELECT payload_hash, result FROM action_receipts WHERE user_id = $1 AND action = $2 AND request_id = $3",

@@ -18,7 +18,7 @@ const ID = "00000000-0000-0000-0000-000000000000";
 
 describe("REQ-44: chưa đăng nhập", () => {
   const routes = [
-    ["get", "/api/assets"], ["post", "/api/assets"], ["get", "/api/technicians"],
+    ["get", "/api/assets"], ["post", "/api/assets"], ["patch", `/api/assets/${ID}`], ["get", "/api/technicians"],
     ["get", "/api/inspections"], ["get", `/api/inspections/${ID}`], ["post", "/api/inspections"],
   ] as const;
   const cases: [string, Record<string, string>][] = [
@@ -26,7 +26,7 @@ describe("REQ-44: chưa đăng nhập", () => {
     ["user không tồn tại", { Authorization: `Bearer ${tokenFor(ID)}` }],
     ["sub không phải UUID", { Authorization: `Bearer ${tokenFor("x")}` }],
   ];
-  it.each(cases)("%s: cả 6 route 401", async (_name, header) => {
+  it.each(cases)("%s: cả 7 route 401", async (_name, header) => {
     for (const [method, path] of routes) {
       const r = await request(app)[method](path).set(header);
       expect([r.status, r.body.code], `${method} ${path}`).toEqual([401, "unauthorized"]);
@@ -80,6 +80,61 @@ describe("POST /api/assets", () => {
     }
     expect((await request(app).post("/api/assets").set(as.manager)).status).toBe(422);
     expect(await count("assets")).toBe(before);
+  });
+});
+
+describe("PATCH /api/assets/:id", () => {
+  const patch = (who: Record<string, string>, id: string, body: object) => request(app).patch(`/api/assets/${id}`).set(who).send(body);
+  const stored = async (id: string) => (await pool.query("SELECT id, code, name, location, active FROM assets WHERE id = $1", [id])).rows[0];
+  let id: string;
+  beforeAll(async () => {
+    id = (await post(as.manager, { code: "TB-200", name: "Cũ", location: "Khu cũ" })).body.id;
+  });
+
+  it("REQ-06: chỉ đổi trường được gửi, chuỗi được trim, location được rỗng", async () => {
+    const base = { id, code: "TB-200", active: true };
+    for (const [body, expected] of [
+      [{ name: "  Mới " }, { name: "Mới", location: "Khu cũ" }],
+      [{ location: " Khu mới " }, { name: "Mới", location: "Khu mới" }],
+      [{ location: "" }, { name: "Mới", location: "" }],
+      [{ name: "Cả hai", location: "Khu H" }, { name: "Cả hai", location: "Khu H" }],
+    ]) {
+      const r = await patch(as.manager, id, body);
+      expect([r.status, r.body], JSON.stringify(body)).toEqual([200, { ...base, ...expected }]);
+      expect(await stored(id)).toEqual({ ...base, ...expected });
+    }
+  });
+  it("REQ-06: code, active gửi kèm bị bỏ qua", async () => {
+    const before = await stored(id);
+    const r = await patch(as.manager, id, { name: "Đổi tên", code: "TB-999", active: false });
+    expect([r.status, r.body]).toEqual([200, { ...before, name: "Đổi tên" }]);
+    expect(await stored(id)).toEqual({ ...before, name: "Đổi tên" });
+  });
+  it("REQ-06: body sai 422, không đổi", async () => {
+    const before = await stored(id);
+    const bad = [
+      {}, { code: "TB-999" }, { name: "" }, { name: "   " }, { name: null }, { location: null },
+      { name: "n".repeat(201) }, { location: "l".repeat(201) }, { name: "a\u0000" }, { location: "a\u0000" },
+    ];
+    for (const body of bad) {
+      const r = await patch(as.manager, id, body);
+      expect([r.status, r.body.code], JSON.stringify(body).slice(0, 60)).toEqual([422, "invalid_input"]);
+    }
+    expect(await stored(id)).toEqual(before);
+  });
+  it("REQ-05: technician 403, không đổi (cả khi JSON hỏng)", async () => {
+    const before = await stored(id);
+    for (const r of [
+      await patch(as.techA, id, { name: "x" }),
+      await request(app).patch(`/api/assets/${id}`).set(as.techA).set("Content-Type", "application/json").send("{x"),
+    ]) expect([r.status, r.body.code]).toEqual([403, "forbidden"]);
+    expect(await stored(id)).toEqual(before);
+  });
+  it("REQ-06: id không có 404", async () => {
+    for (const bad of [ID, "TB-001", "%00"]) {
+      const r = await patch(as.manager, bad, { name: "x" });
+      expect([r.status, r.body.code], bad).toEqual([404, "not_found"]);
+    }
   });
 });
 

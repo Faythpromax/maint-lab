@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from "express";
 import multer from "multer";
 import type pg from "pg";
 import { z } from "zod";
-import { pool } from "../db/pool.js";
+import { LIST_LIMIT, pool } from "../db/pool.js";
 import { requireAuth, requireManager, requireTechnician, requireUser } from "../middleware/auth.js";
 import { jsonBody, parseBody, text } from "../middleware/body.js";
 import { AppError } from "../middleware/errors.js";
@@ -89,7 +89,7 @@ const receiveFile: RequestHandler = (req, res, next) =>
 export const inspectionsRouter = Router();
 
 inspectionsRouter.get("/inspections", requireAuth, requireUser, async (req, res) => {
-  const { rows } = await pool.query(`${select()} WHERE $1 OR i.assigned_to = $2 ORDER BY i.due_at, i.code`, [req.role === "manager", req.userId]);
+  const { rows } = await pool.query(`${select()} WHERE $1 OR i.assigned_to = $2 ORDER BY (i.status = 'approved'), i.due_at, i.id LIMIT ${LIST_LIMIT}`, [req.role === "manager", req.userId]);
   res.json(rows);
 });
 

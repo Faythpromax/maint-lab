@@ -7,7 +7,7 @@
 - **Thay thế:** không có. Bổ sung cho [0006](0006-backend-express-postgres.md).
 
 ## Quyết định
-1. Ghi chú của quản lý lúc giao phiếu lưu ở `inspections.note` (`text NOT NULL DEFAULT ''`, tối đa 2000 ký tự). Đây chỉ là một nửa OQ-4; chỗ lưu ghi chú của kỹ thuật viên lúc nộp còn mở.
+1. Ghi chú của quản lý lúc giao phiếu lưu ở `inspections.note` (`text NOT NULL DEFAULT ''`, tối đa 2000 ký tự). Đây chỉ là một nửa OQ-4; chỗ lưu ghi chú của kỹ thuật viên lúc nộp chốt sau ở [0009](0009-ghi-chu-nop-va-gioi-han-anh.md).
 2. Thêm `GET /api/technicians` (chỉ quản lý), trả `{id, name, email}`, để màn giao phiếu có UUID điền vào `assignedTo`. Route này chưa có trong bảng ở mục 6 của ADR 0006.
 3. Vị trí thiết bị là tùy chọn khi tạo; thiếu thì lưu `''` (cột vẫn `NOT NULL`).
 

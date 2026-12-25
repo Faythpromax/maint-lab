@@ -29,7 +29,6 @@ Sửa kèm khi đụng tới (từ review): `GET /api/me` với `sub` không ph�
 - Charset/`Content-Encoding` lạ có thể trả 500.
 - Ảnh (ADR 0008): chưa dọn file mồ côi; `COMMIT` không rõ kết quả (mất kết nối) thì giữ file (có thể thành mồ côi); chưa giới hạn số upload giải mã đồng thời (ảnh 64 triệu điểm ảnh tốn nhiều RAM); `sharp` giữ `failOn` mặc định `warning` (chốt 24/12), có thể từ chối vài JPEG từ máy ảnh.
 - Khác: lỗi `listen` và tắt êm, `res.headersSent`, seed chặn production; `seed/`, `tests/` chưa được `build` kiểm kiểu (thiếu `@types/supertest`); thiếu test `/api/health`, 404 route lạ, nhánh 500.
-- ADR 0006 còn nói `compose.yaml`/Docker, thực tế dùng native.
 - OQ-1, OQ-2 (chưa đối chiếu seed với PDF), OQ-3 (mã lỗi → `ApiErrorKind`). Giả định chưa xác nhận: REQ-06, REQ-55, bảng Seams. Các mục "Chưa chốt" của ADR 0006.
 - Web: W02, W04, W07 còn `Placeholder`; `dueNote` so UTC với giờ địa phương; chưa chạy tay W06.
 - Stash: `stash@{0}` chứa file chưa track của sub-issue A; `stash@{1}` là WIP W06 cũ trên `dev`.

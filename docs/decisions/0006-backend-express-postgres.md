@@ -2,6 +2,7 @@
 
 - **Ngày:** 2026-12-20
 - **Trạng thái:** đang áp dụng (chủ dự án duyệt ngày 2026-12-21)
+- **Sửa ngày 2026-12-25:** cập nhật theo phần đã làm ở sub-issue A và B (PostgreSQL native, token, migration, seed, route mới, mục "Chưa chốt"). Chủ dự án yêu cầu sửa trực tiếp lần này.
 - **Nguồn:** PDF "AI-Agent-Web-Delivery-Checklist" bài 11 và mẫu R03, R04, R05, R06; `docs/product-spec.md` (REQ-47, REQ-64, REQ-69, REQ-73, mục "Mã lỗi", OQ-2, OQ-3, OQ-4); mục "Chưa sửa, để tính khi triển khai" trong `docs/handoff.md`
 - **Phạm vi:** thư mục `server/` mới: API, auth, PostgreSQL, upload ảnh và đường HTTPS nội bộ để app khác gọi. Không gồm việc nối web (W01–W07) vào API; việc đó làm riêng sau khi API chạy. Web, desktop và mobile sau này dùng chung một API này (CLAUDE.md: một phiếu, một API).
 - **Thay thế:** không có. Bổ sung cho [0001](0001-hash-router.md)–[0005](0005-quay-lai-nguong-anh-toi-60.md), không đổi quyết định nào trong đó.
@@ -13,12 +14,12 @@
 
 | Nhóm | Gói | Dùng để |
 |---|---|---|
-| Runtime | `express`, `pg`, `zod`, `multer`, `argon2`, `jsonwebtoken`, `dotenv` | HTTP, truy vấn PostgreSQL, kiểm dữ liệu vào, nhận file, băm mật khẩu, token, đọc `.env` |
+| Runtime | `express`, `pg`, `zod`, `multer`, `argon2`, `jsonwebtoken`, `dotenv`, `sharp` (thêm theo [0008](0008-idempotency-va-luu-anh.md)) | HTTP, truy vấn PostgreSQL, kiểm dữ liệu vào, nhận file, băm mật khẩu, token, đọc `.env`, giải mã ảnh |
 | Dev | `typescript`, `tsx`, `vitest`, `supertest`, `@types/node`, `@types/express`, `@types/pg`, `@types/multer`, `@types/jsonwebtoken` | build, chạy dev, test API |
 
 - Việc chủ dự án duyệt ADR này **được tính là đồng ý** thêm đúng các gói trên (AGENTS.md cấm thêm thư viện khi chưa hỏi). Gói nào ngoài danh sách vẫn phải hỏi.
 - ADR không ghi số phiên bản. `package-lock.json` của `server/` được commit và là nơi chốt phiên bản; `node_modules/` không commit.
-- Script tối thiểu: `dev` (`tsx watch src/index.ts`), `build` (`tsc -p tsconfig.json`), `start` (`node dist/index.js`), `test` (`vitest run`). `tsconfig`: target ES2022, module/moduleResolution `NodeNext`, `rootDir: src`, `outDir: dist`, `strict`.
+- Script tối thiểu: `dev` (`tsx watch src/index.ts`), `build` (`tsc -p tsconfig.json`), `start` (`node dist/index.js`), `test` (`vitest run --no-file-parallelism`, vì các file test dùng chung một database), `migrate`, `seed`. `tsconfig`: target ES2022, module/moduleResolution `NodeNext`, `rootDir: src`, `outDir: dist`, `strict`.
 - Lệnh cài chạy trong `server/`, không chạy ở gốc repo hay trong `web/`.
 
 ### 2. Cấu trúc `server/`
@@ -32,33 +33,33 @@ server/
   seed/                   # dữ liệu mẫu; mật khẩu lấy từ env
   src/
     index.ts              # khởi động; có /api/health trước tiên
-    routes/               # một file một nhóm: auth, assets, inspections, photos, health
-    services/             # nghiệp vụ và transaction; quyền kiểm ở đây
-    middleware/           # xác thực token, requestId, xử lý lỗi
+    routes/               # một file một nhóm: auth, assets, inspections, photos, technicians (health ở app.ts)
+    services/             # transaction của lệnh ghi, lưu ảnh
+    middleware/           # xác thực, vai trò, đọc body, requestId, xử lý lỗi
     db/                   # pool pg, truy vấn có tham số
   tests/                  # vitest + supertest
 ```
 Thứ tự làm: `health` → kết nối DB và login → danh sách → một action có transaction → các endpoint còn lại. Server chỉ nghe `127.0.0.1:3000`.
 
 ### 3. PostgreSQL (mẫu R04)
-- `compose.yaml` ở gốc repo: image `postgres:17`, cổng `127.0.0.1:5432:5432`, volume riêng `maintenance_pg`. Dùng native PostgreSQL thay Docker nếu máy không cho cài; khi đó ghi cách cài vào README.
-- Hai role: `bootstrap_admin` (chỉ để tạo role và database, không đưa vào `server/.env`) và `maint_app` (`LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`, sở hữu database `maintenance_lab`, là tài khoản API dùng). Đặt mật khẩu `maint_app` qua `\password`, không ghi vào file migration.
-- `server/.env` chỉ có `DATABASE_URL` (của `maint_app`) và cấu hình JWT. `.env` ở gốc chứa `POSTGRES_ADMIN_PASSWORD`. Cả hai không commit; tài liệu chỉ có placeholder. Không in env vào log; không chia sẻ `docker compose config` nếu đã bung secret.
-- Không `docker compose down -v` hay xóa volume để "sửa lỗi chưa hiểu". Chạy lại migration/seed chỉ trên DB thử.
+- PostgreSQL 17 cài native trên máy (chốt 2026-12-21); không có `compose.yaml` hay Docker. Cách cài ở `README.md`.
+- Tài khoản quản trị của PostgreSQL chỉ dùng để tạo role và database, không đưa vào `server/.env`. `maint_app` (`LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`) sở hữu `maintenance_lab` và `maintenance_lab_test`, là tài khoản API dùng. Đặt mật khẩu qua `\password`, không ghi vào file migration.
+- `server/.env` chứa `DATABASE_URL`, `DATABASE_URL_TEST`, cấu hình JWT, `SEED_PASSWORD`, `UPLOAD_DIR`; không commit, tài liệu chỉ có placeholder. Không in env vào log.
+- Schema đổi bằng file mới trong `migrations/`, chạy bằng `npm run migrate` (script tự viết bằng `pg`, ghi file đã áp dụng vào bảng `schema_migrations`). Test chỉ được xóa và tạo lại database `_test`.
 
 ### 4. Schema tối thiểu (bảng và trường theo PDF)
 `users`, `assets`, `inspections`, `photos`, `inspection_events`, `action_receipts`.
 
 - `users`: `id` UUID, `email` duy nhất, `display_name`, `password_hash`, `role`.
 - `assets`: `id`, `code` duy nhất, `name`, `location`, `active`, `created_at`. QR chỉ chứa mã thiết bị (REQ-03).
-- `inspections`: `id`, `code` duy nhất, `asset_id`, `assigned_to`, `created_by`, `status` (`assigned`, `in_progress`, `submitted`, `approved`), `due_at` (UTC), `revision`, `created_at`.
+- `inspections`: `id`, `code` duy nhất, `asset_id`, `assigned_to`, `created_by`, `status` (`assigned`, `in_progress`, `submitted`, `approved`), `due_at` (UTC), `revision`, `created_at`, `note` (ghi chú lúc giao, [0007](0007-ghi-chu-giao-phieu-va-route-ky-thuat-vien.md)). Mỗi thiết bị tối đa một phiếu chưa `approved`.
 - `photos`: `id`, `inspection_id`, `storage_key`, MIME, kích thước ảnh, `brightness` (nullable), `analysis_version`, `created_by`, `created_at`. `brightness` do mobile đo, server lưu và không tính lại.
 - `inspection_events`: `id`, `inspection_id`, `actor_id`, trạng thái từ/đến, `reason`, `request_id`, thời điểm. Chỉ thêm, không sửa, không xóa.
 - `action_receipts`: khóa người dùng/hành động/idempotency, hash payload, revision đích, trạng thái và kết quả. Chi tiết xem mục "Chưa chốt".
-- Seed: 1 quản lý, 2 kỹ thuật viên, 10 thiết bị, 6 phiếu. Mật khẩu seed lấy từ env cục bộ, băm bằng Argon2, không commit.
+- Seed: 1 quản lý, 2 kỹ thuật viên, 10 thiết bị, 6 phiếu. Mật khẩu seed lấy từ env cục bộ, băm bằng Argon2, không commit. `due_at` của phiếu seed tính tương đối theo lúc chạy seed.
 
 ### 5. Xác thực (mẫu R03)
-- `POST /api/auth/login` trả access token ngắn hạn; `GET /api/me` xác nhận người dùng. Hết hạn thì đăng nhập lại (REQ-47; MVP không cần refresh token).
+- `POST /api/auth/login` trả access token sống 8 giờ (`JWT_EXPIRES_IN`), không có refresh token; `GET /api/me` xác nhận người dùng. Hết hạn thì đăng nhập lại (REQ-47; MVP không cần refresh token).
 - Middleware dùng `jwt.verify` (không dùng `decode` thay verify) với `algorithms` là danh sách cho phép, kèm `issuer`, `audience` và kiểm hạn. Các tùy chọn này có trong `jsonwebtoken` (đã đối chiếu tài liệu); khi không đặt `algorithms` thư viện tự suy theo loại khóa, nên ADR yêu cầu đặt tường minh.
 - Thuật toán: HS256 với `JWT_SECRET` trong env. Đây là suy ra từ mẫu R04 (chỉ có `JWT_SECRET`), PDF không nêu tên thuật toán.
 - ID người dùng lấy từ token đã verify; vai trò hiện hành lấy từ DB; không tin `role` hay ID trong body do client gửi.
@@ -70,6 +71,7 @@ Thứ tự làm: `health` → kết nối DB và login → danh sách → một 
 | `POST /api/auth/login`, `GET /api/me` | băm mật khẩu bằng Argon2, token ngắn hạn |
 | `GET/POST /api/assets`, `PATCH /api/assets/:id` | tạo/sửa thiết bị: quản lý |
 | `GET/POST /api/inspections` | quản lý tạo và giao; danh sách luôn lọc theo quyền người gọi |
+| `GET /api/technicians` | quản lý; danh sách kỹ thuật viên để giao phiếu ([0007](0007-ghi-chu-giao-phieu-va-route-ky-thuat-vien.md)) |
 | `GET /api/inspections/:id` | chi tiết và lịch sử; phiếu của người khác trả 404 |
 | `POST /api/inspections/:id/{start\|submit\|approve\|reject}` | kiểm vai trò, trạng thái, `expectedRevision` trong transaction |
 | `POST /api/inspections/:id/photos` | xem mục 8 |
@@ -77,6 +79,7 @@ Thứ tự làm: `health` → kết nối DB và login → danh sách → một 
 | `GET /api/health` | chỉ trạng thái tối thiểu, không lộ URL DB, token hay cấu hình |
 
 Mã HTTP theo spec (mục "Mã lỗi"): 401 chưa đăng nhập hoặc hết phiên, 403 sai vai trò, 404 phiếu/ảnh không thuộc quyền (không lộ là có tồn tại), 409 sai trạng thái nguồn hoặc revision lệch, 413 ảnh quá 5 MiB, 422 dữ liệu sai. Thân lỗi JSON: `code`, `message`, `requestId`; không trả stack trace.
+Ba danh sách trả tối đa 500 dòng ([0010](0010-tran-danh-sach.md)). Hợp đồng đầy đủ ở `docs/api.md`.
 Danh sách route và schema là ví dụ chốt trước khi code; nếu đổi thì cập nhật cả app dùng nó và test.
 
 ### 7. Lệnh ghi và truy vấn
@@ -102,19 +105,23 @@ Danh sách route và schema là ví dụ chốt trước khi code; nếu đổi 
 - Quyền ở server: hệ thống phải từ chối kỹ thuật viên xem phiếu của người khác kể cả khi đoán đúng ID; ẩn nút chỉ là phụ (CLAUDE.md).
 
 ## Hệ quả
-- Repo có thêm `server/` và `compose.yaml`; AGENTS.md cần thêm `server/` và lệnh kiểm của nó khi story đầu tiên xong (hiện AGENTS.md ghi "chưa có backend").
+- Repo có thêm `server/`; AGENTS.md ghi cấu trúc và lệnh kiểm của nó.
 - Hợp đồng lỗi: 413 và 422 chưa có trong `ApiErrorKind` của mock. CLAUDE.md cấm đổi các kind hiện có; cách ánh xạ (OQ-3) chưa chốt ở đây và quyết khi nối web.
 - Test phải thật: dùng hai kỹ thuật viên khác nhau, quản lý và người chưa đăng nhập; thử ID phiếu của người khác, body sai, file sai và gửi lặp. Chỉ báo "test pass" khi đã chạy test thật.
 - Database thật nên seed 10 thiết bị trong khi mock hiện có 6 (OQ-2); `dueAt` seed còn lệch với PDF, chốt khi viết seed.
 - `.gitignore` cần chắc chắn chứa `server/.env`, `.env`, `server/node_modules/` và thư mục lưu ảnh.
 
+## Đã chốt sau ADR này
+- Hạn token: 8 giờ, không refresh token, không đăng xuất hay thu hồi phía server (2026-12-21).
+- Phân trang: chưa làm, trần 500 dòng ([0010](0010-tran-danh-sach.md)).
+- Idempotency; ảnh làm tăng `revision`, không sinh event: [0008](0008-idempotency-va-luu-anh.md).
+- Giới hạn 20 ảnh mỗi lượt nộp: [0009](0009-ghi-chu-nop-va-gioi-han-anh.md).
+- `brightness` ngoài 0–255 bị từ chối (422, và ràng buộc trong `002_constraints.sql`).
+- OQ-4: [0007](0007-ghi-chu-giao-phieu-va-route-ky-thuat-vien.md) (ghi chú lúc giao), [0009](0009-ghi-chu-nop-va-gioi-han-anh.md) (ghi chú lúc nộp).
+
 ## Chưa chốt (để quyết khi làm story, không phải do ADR này mặc định)
-- Hạn token và thu hồi khi đăng xuất.
-- Phân trang danh sách.
-- Idempotency chi tiết: khóa, thứ tự kiểm, xử lý đồng thời, và bản ghi trong `action_receipts`. REQ-64/REQ-73 chỉ chốt rằng cùng `requestId` không tạo event thứ hai và `expectedRevision` lệch thì 409.
-- Ảnh có làm tăng `revision` và có sinh event không.
-- Giới hạn số ảnh ở server; giá trị `brightness` ngoài 0–255; ảnh mồ côi giữa DB và kho ảnh; seed P004 chưa có ảnh.
-- OQ-3 (ánh xạ lỗi sang `ApiErrorKind`) và OQ-4 (chỗ lưu ghi chú của quản lý lúc giao và của kỹ thuật viên lúc nộp).
+- Dọn ảnh mồ côi giữa DB và kho ảnh; seed P004 chưa có ảnh.
+- OQ-3 (ánh xạ lỗi sang `ApiErrorKind`).
 - Đăng nhập lại bằng tài khoản khác khi đang giữ ảnh chưa gửi (mobile).
 - Chưa đối chiếu tài liệu hiện hành cho `argon2`, `pg`, `zod`, `express` và `vitest`; phần ADR này về các gói đó chỉ nêu vai trò, không nêu cách gọi API cụ thể.
 

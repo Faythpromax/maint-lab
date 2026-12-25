@@ -6,17 +6,14 @@ import { config } from "../src/config.js";
 import { pool } from "../src/db/pool.js";
 import { migrate } from "../src/db/migrate.js";
 import { seed } from "../seed/seed.js";
+import { PW, resetDb } from "./db.js";
 
 const app = createApp();
-const PW = "mat-khau-test-1";
 const login = (email: string, password = PW) => request(app).post("/api/auth/login").send({ email, password });
 const sign = (opts: jwt.SignOptions = {}, secret = config.jwtSecret, sub = "x") =>
   jwt.sign({}, secret, { algorithm: "HS256", subject: sub, issuer: config.jwtIssuer, audience: config.jwtAudience, expiresIn: "1h", ...opts });
 
-beforeAll(async () => {
-  await migrate();
-  await seed(PW);
-});
+beforeAll(resetDb);
 afterAll(() => pool.end());
 
 describe("migration và seed", () => {

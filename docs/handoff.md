@@ -1,40 +1,39 @@
-# Handoff — Backend khung server (MLB-14 sub-issue A, bước 1-4)
+# Handoff — Backend dùng chung và web (bài 11), làm nốt sub-issue B (MLB-15)
 
 <!-- Chỉ ghi trạng thái để phiên sau làm tiếp. Lịch sử → git log; lý do → docs/decisions/. Xong task thì viết lại cho task kế, đừng cộng dồn. -->
 
-## Mục tiêu
-Dựng khung `server/` theo ADR 0006: PostgreSQL, migration, seed, `POST /api/auth/login`, `GET /api/me`. Plan: `_bmad-output/plan-mlb-14-backend-khung-server.md`.
+## Trạng thái
+- Branch `feature/mlb-13-backend-dung-chung-va-web-nghiep` (issue chính MLB-13). Sub-issue làm thẳng trên nhánh này, commit ghi mã sub-issue. Phần đọc/tạo của MLB-15 đã commit (`19d5bfe`), chưa push.
+- Sub-issue A đã merge (PR #20). Sub-issue B (MLB-15): đọc, tạo (ADR 0007), **lượt 1: start, ảnh (ADR 0008)** đã commit, chưa push; **lượt 2: submit, approve, reject (ADR 0009)** đã commit (`b1a70a9`), chưa push; **lượt 3: trần 500 dòng (ADR 0010), `PATCH /api/assets/:id`, `docs/api.md`, README cài DB** đã commit, chưa push. Việc của sub-issue B đã đủ.
+- Có: `GET/POST /api/assets`, `PATCH /api/assets/:id`, `GET /api/technicians`, `GET/POST /api/inspections`, `GET /api/inspections/:id` (kèm `events`, `photos`), `POST /api/inspections/:id/{start,submit,approve,reject}`, `POST /api/inspections/:id/photos`, `GET /api/photos/:id/content`. `web/` vẫn dùng mock.
+- Kiểm lượt 3 (25/12): `npm test` 110/110, `npm run build` exit 0. Các bước cài và lệnh SQL trong README mới đọc soát, chưa chạy trên máy trống; `PATCH` mới chạy qua test.
+- Kiểm lượt 2 (24/12): `npm test` 101/101, `npm run build` exit 0. Submit/approve/reject mới chạy qua test, chưa gọi trên server build hay DB thật; ảnh chụp từ điện thoại chưa thử.
 
-## Branch
-`feature/mlb-14-sub-issue-a-backend-khung-server`, baseline `0491a85`. Chưa commit.
+## Phạm vi sub-issue (chốt 23/12, theo bài 11)
+- **B (MLB-15) — API nghiệp vụ và ảnh, bước 5, 6, 8.** Lệnh start/submit/approve/reject; upload và đọc ảnh; `LIMIT` cho danh sách; test quyền; `docs/api.md` hoặc HTTP collection; README cài DB.
+- **C (MLB-16, cần xác nhận mã) — web thật và HTTPS, bước 7, 9, 10.** Phụ thuộc A, B. W01–W07 gọi API, QR chỉ chứa mã, giữ `ApiErrorKind` cũ, trạng thái theo `docs/screens.md`, nút Thử lại; chốt OQ-3 bằng ADR trước khi nối (đề xuất: giữ 5 loại cũ, thêm loại cho 404/409/422); dữ liệu và ảnh còn sau restart; giới hạn số lần đăng nhập rồi `tailscale serve 3000` (không Funnel), thử `/api/health` từ Android qua 4G; log test, video, Excel.
 
-## Đã làm
-- `server/src/app.ts` (`createApp`), `config.ts` (Zod, thiếu env thì dừng, chỉ in tên biến), `db/pool.ts`, `db/migrate.ts` (`schema_migrations`, khóa tư vấn), `migrations/001_init.sql` (6 bảng), `seed/seed.ts` (3 tài khoản, 10 thiết bị, 6 phiếu + 13 event, Argon2, `due_at` tương đối lúc seed), middleware `requestId`/lỗi JSON/`requireAuth` (HS256, issuer, audience, hạn), `routes/auth.ts`.
-- Token sống 8 giờ (`JWT_EXPIRES_IN`), không refresh. Vai trò `/api/me` đọc từ DB. Email lạ và sai mật khẩu cùng 401, có băm giả để cân thời gian.
-- `server/.env.example` (placeholder). `AGENTS.md` đã thêm `server/` và lệnh kiểm.
+## Làm tiếp
+- Chạy thử README trên PostgreSQL trống. Sau đó sang sub-issue C (MLB-16).
 
-## Kiểm tra
-- `npm run build` sạch; `npm test` 10/10 xanh (cả khi shell đặt `NODE_ENV=development`: `config.ts` nhận diện vitest qua `VITEST` và từ chối nếu `DATABASE_URL_TEST` trùng `DATABASE_URL`) trên DB `maintenance_lab_test` (test từ chối chạy nếu thiếu `DATABASE_URL_TEST`); `npm run migrate` hai lần: lần hai "Không có migration mới"; `npm run seed` chạy trên DB thật, seed chạy lại không nhân đôi.
-- Đã gọi HTTP thật qua cổng 3000 (server đang chạy sẵn trên máy): `/api/health` 200, login sai 401, login đúng rồi `/api/me` 200 đúng vai trò, `/api/me` không token 401. Chưa chạy build/lint của `web/` (không đụng).
+Cách làm: mỗi dòng ma trận I/O có test viết và thấy fail trước khi viết route. Test ghi DB dùng `resetDb()` (`server/tests/db.ts`). Route POST mới tự gắn `jsonBody` sau kiểm quyền (xem `app.ts`).
 
-- Review quick đã chạy (xem `Review Triage Log` trong plan): sửa 413 bị trả 500 và thêm 2 test (claim `role` giả trong token, body quá 1 MB). `npm run build` chỉ kiểm `src/`, không kiểm `seed/` và `tests/`.
+Đã chốt: upload tăng `revision`, không sinh event (ADR 0008); ghi chú nộp là `reason` của event `submitted`, tối đa 20 ảnh mỗi lượt tính từ lần trả lại gần nhất (ADR 0009, chốt OQ-4).
 
-## Quyết định / giả định
-- Event `from_status`/`to_status`, event tạo phiếu có `from_status` NULL; `revision` seed = 1 (assigned) … 4 (approved), theo "tăng khi đổi trạng thái".
-- Chưa làm (đúng Never): route assets/inspections/photos, 4 action, upload, HTTPS, ánh xạ `ApiErrorKind` (OQ-3), chỗ lưu ghi chú (OQ-4) — nên cột ghi chú chưa có trong `inspections`/seed (ghi chú mock chưa đưa vào).
-- Chưa có thu hồi token khi đăng xuất, giới hạn thử mật khẩu.
+Sửa kèm khi đụng tới (từ review): `GET /api/me` với `sub` không phải UUID trả 500.
 
-## Tồn đọng cần xử lý (không thuộc sub-issue A)
-- ADR 0006 còn nói `compose.yaml`/Docker, chủ dự án đã chốt PostgreSQL 17 native: cần ghi chú vào ADR hoặc ADR mới, kèm README cài DB. 
-- OQ-1 (quá hạn có thành tiêu chí không), OQ-2 (seed đã chốt `due_at` tương đối, 10 thiết bị; chưa đối chiếu lại với PDF), OQ-3, OQ-4. Ba nhãn giả định của PRD: REQ-06, REQ-55, bảng Seams.
-- "Chưa sửa, để tính khi triển khai" (ADR 0006 mục Chưa chốt): thu hồi token, phân trang, đổi hạn/gán lại/hủy phiếu, ảnh mồ côi, idempotency chi tiết, ảnh có làm tăng revision/sinh event không, giới hạn số ảnh, `brightness` ngoài 0–255.
-- Tồn từ web: W07, W02, W04 còn `Placeholder`; `dueNote` so chuỗi UTC với giờ địa phương; chưa chạy tay các ca W06; `stash@{0}` là WIP W06 trên `dev` (`Closes #7`), chưa xem.
+## Tồn đọng
+- `JWT_EXPIRES_IN` chưa kiểm định dạng (`3600` cho token sống 3 giây); `JWT_SECRET` mới đòi 16 ký tự, chưa từ chối chuỗi mẫu `<...>`.
+- Login: `trim()` email, giới hạn độ dài mật khẩu và số lần thử (bắt buộc trước khi mở HTTPS), `bearer` chữ thường; lỗi 4xx lạ của body-parser cũng trả 500; email chứa NUL trả 500 (`loginBody` không chặn).
+- Danh sách: trần 500 dòng, cắt không báo (ADR 0010); chưa có phân trang, lọc phía server. Tạo phiếu không idempotent: mất phản hồi rồi Thử lại nhận 409 (xử lý ở W05).
+- Charset/`Content-Encoding` lạ có thể trả 500.
+- Ảnh (ADR 0008): chưa dọn file mồ côi; `COMMIT` không rõ kết quả (mất kết nối) thì giữ file (có thể thành mồ côi); chưa giới hạn số upload giải mã đồng thời (ảnh 64 triệu điểm ảnh tốn nhiều RAM); `sharp` giữ `failOn` mặc định `warning` (chốt 24/12), có thể từ chối vài JPEG từ máy ảnh.
+- Khác: lỗi `listen` và tắt êm, `res.headersSent`, seed chặn production; `seed/`, `tests/` chưa được `build` kiểm kiểu (thiếu `@types/supertest`); thiếu test `/api/health`, 404 route lạ, nhánh 500.
+- OQ-1, OQ-2 (chưa đối chiếu seed với PDF), OQ-3 (mã lỗi → `ApiErrorKind`). Giả định chưa xác nhận: REQ-06, REQ-55, bảng Seams. Các mục "Chưa chốt" của ADR 0006.
+- Web: W02, W04, W07 còn `Placeholder`; `dueNote` so UTC với giờ địa phương; chưa chạy tay W06.
+- Stash: `stash@{0}` chứa file chưa track của sub-issue A; `stash@{1}` là WIP W06 cũ trên `dev`.
 
-## Việc nên làm trước/trong sub-issue B (từ review đầy đủ 3 lens)
-- Migration: unique partial index `inspections(asset_id) WHERE status <> 'approved'`, CHECK `revision >= 1`, `brightness` 0–255, chặn UPDATE/DELETE `inspection_events`.
-- Login: `trim()` email, giới hạn độ dài `password`, giới hạn số lần thử (bắt buộc trước R06/HTTPS), `Authorization: bearer` chữ thường, `JWT_EXPIRES_IN` kiểm định dạng, `sub` không phải UUID thì 401 thay vì 500.
-- `index.ts`: xử lý lỗi `listen` và tắt êm (`pool.end()`); `pool.on('error')`; `errorHandler` cần `res.headersSent`.
-- Test còn thiếu: chuỗi event và gán người của 6 phiếu seed, `/api/health`, 404 route lạ, nhánh 500 không lộ lỗi DB. Seed cần chặn khi `NODE_ENV=production`.
+- Trigger append-only không chặn `TRUNCATE inspection_events` (chấp nhận, không code nào dùng).
 
-## Bước tiếp
-Sub-issue B (danh sách/chi tiết phiếu, thiết bị, 4 action idempotent), rồi C (ảnh). Sửa ghi chú vào `docs/context-map.md` cho `docs/product-spec.md` nếu chưa có.
+## Mở phiên sạch
+Nạp `docs/handoff.md`, `docs/product-spec.md`, ADR 0006, 0007, 0008, 0009, 0010 và `docs/api.md`. Theo `docs/context-map.md`.

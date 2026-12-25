@@ -1,59 +1,48 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
-import { ApiError, createTicket, listDevices, technicians } from '../mock/api'
-import type { Device, Ticket, User } from '../mock/data'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { ApiError, createInspection, errorText, listAssets, listTechnicians } from '../api'
+import { LoadError } from '../components/Feedback'
+import { useLoad } from '../useLoad'
 
-type Errors = { assigneeId?: string; dueAt?: string }
+type Errors = { assetId?: string; assigneeId?: string; dueAt?: string }
 
-// W05: tạo & giao phiếu — kiểm tra ô nhập → gọi API → chỉ báo thành công khi "server" xác nhận
-export default function NewTicket({ user, device, onExpire }: { user: User; device: string; onExpire: () => void }) {
-  const [devices, setDevices] = useState<Device[]>([])
-  const [f, setF] = useState({ deviceCode: device, assigneeId: '', dueAt: '', note: '' })
+// W05: tạo & giao phiếu — kiểm tra ô nhập → gọi API → chỉ báo thành công khi server xác nhận
+export default function NewTicket({ device, onExpire }: { device: string; onExpire: () => void }) {
+  const navigate = useNavigate()
+  const { data, error: loadError, reload } = useLoad(() => Promise.all([listAssets(), listTechnicians()]), onExpire)
+  const assets = data?.[0].filter((a) => a.active) ?? []
+  const technicians = data?.[1] ?? []
+  const [f, setF] = useState({ assetId: device, assigneeId: '', dueAt: '', note: '' })
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
-  const [apiError, setApiError] = useState('')
-  const [done, setDone] = useState<Ticket | null>(null)
-
-  useEffect(() => {
-    listDevices().then((d) => {
-      setDevices(d)
-      setF((x) => ({ ...x, deviceCode: x.deviceCode || d[0]?.code || '' }))
-    }, () => setApiError('Không tải được danh sách thiết bị. Kiểm tra kết nối rồi thử lại.'))
-  }, [])
+  const [apiError, setApiError] = useState<{ kind: string; text: string } | null>(null)
+  // Chỉ tự chọn thiết bị đầu khi không có ?device=; mã lạ hoặc đã ngưng thì để trống, tránh giao nhầm máy
+  const assetId = assets.some((a) => a.id === f.assetId) ? f.assetId : device ? '' : assets[0]?.id ?? ''
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setF({ ...f, [k]: e.target.value })
 
   const submit = async (e?: React.FormEvent) => {
     e?.preventDefault()
-    if (saving) return
+    if (saving || !data) return
     const next: Errors = {}
+    if (!assetId) next.assetId = assets.length ? 'Vui lòng chọn thiết bị.' : 'Chưa có thiết bị để giao phiếu.'
     if (!f.assigneeId) next.assigneeId = 'Vui lòng chọn kỹ thuật viên được giao thực hiện phiếu.'
     if (!f.dueAt) next.dueAt = 'Vui lòng đặt hạn hoàn thành cho phiếu kiểm tra.'
     else if (Number.isNaN(Date.parse(f.dueAt)) || Date.parse(f.dueAt) < Date.now()) next.dueAt = 'Hạn hoàn thành không hợp lệ (phải sau thời điểm hiện tại).'
     setErrors(next)
-    if (next.assigneeId || next.dueAt) return
+    if (next.assetId || next.assigneeId || next.dueAt) return
 
-    setSaving(true); setApiError('')
+    setSaving(true); setApiError(null)
     try {
-      setDone(await createTicket(user, f))
+      const created = await createInspection({ assetId, assignedTo: f.assigneeId, dueAt: new Date(f.dueAt).toISOString(), note: f.note })
+      navigate(`/tickets/${created.id}`, { replace: true, state: { created: true } })
     } catch (err) {
       const kind = err instanceof ApiError ? err.kind : 'network'
       if (kind === 'session') return onExpire()
-      setApiError(kind === 'forbidden' ? 'Bạn không có quyền tạo phiếu.' : 'Không thể lưu phiếu. Kiểm tra kết nối rồi thử lại.')
+      setApiError({ kind, text: kind === 'forbidden' ? 'Bạn không có quyền tạo phiếu.' : errorText(err) })
       setSaving(false)
     }
-  }
-
-  // Thành công: hiện mã phiếu/trạng thái mới rồi sang W07
-  if (done) {
-    return (
-      <div className="card empty">
-        <div className="banner ok" style={{ justifyContent: 'center' }}>Đã giao phiếu {done.id}</div>
-        <p className="muted">Máy chủ đã xác nhận lưu phiếu. Trạng thái: <strong>{done.status}</strong></p>
-        <Link className="btn primary" to={`/tickets/${done.id}`}>Xem chi tiết phiếu (W07)</Link>
-      </div>
-    )
   }
 
   const cls = (bad?: string) => (bad ? 'bad' : '')
@@ -64,22 +53,26 @@ export default function NewTicket({ user, device, onExpire }: { user: User; devi
       <p className="muted">Phân công kỹ thuật viên thực hiện kiểm tra và bảo trì định kỳ cho thiết bị.</p>
 
       <form className="card" style={{ maxWidth: 640 }} onSubmit={submit}>
+        {loadError ? <LoadError title="Không tải được thiết bị và kỹ thuật viên" error={loadError} onRetry={reload} /> : null}
         {apiError && (
-          <div className="banner">
-            {apiError}
-            <button type="button" className="btn" onClick={() => submit()}>Thử lại</button>
+          <div className="banner" role="alert">
+            <span>{apiError.text}</span>
+            {apiError.kind === 'conflict' && <Link to="/tickets">Xem danh sách phiếu (W06)</Link>}
+            {apiError.kind !== 'conflict' && apiError.kind !== 'invalid' && <button className="btn">Thử lại</button>}
           </div>
         )}
 
         <label style={{ marginTop: 0 }}>Thiết bị *</label>
-        <select value={f.deviceCode} disabled={saving} onChange={set('deviceCode')}>
-          {devices.map((d) => <option key={d.code} value={d.code}>{d.code} - {d.name}</option>)}
+        <select className={cls(errors.assetId)} value={assetId} disabled={saving || !data} onChange={set('assetId')}>
+          {!assetId && <option value="">-- Chọn thiết bị --</option>}
+          {assets.map((d) => <option key={d.id} value={d.id}>{d.code} - {d.name}</option>)}
         </select>
+        {errors.assetId && <div className="err">{errors.assetId}</div>}
 
         <label>Kỹ thuật viên thực hiện *</label>
-        <select className={cls(errors.assigneeId)} value={f.assigneeId} disabled={saving} onChange={set('assigneeId')}>
+        <select className={cls(errors.assigneeId)} value={f.assigneeId} disabled={saving || !data} onChange={set('assigneeId')}>
           <option value="">-- Chọn kỹ thuật viên phụ trách --</option>
-          {technicians().map((t) => <option key={t.id} value={t.id}>{t.id} ({t.name})</option>)}
+          {technicians.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.email})</option>)}
         </select>
         {errors.assigneeId && <div className="err">{errors.assigneeId}</div>}
 
@@ -92,7 +85,7 @@ export default function NewTicket({ user, device, onExpire }: { user: User; devi
 
         <div className="actions">
           <button type="button" className="btn" disabled={saving} onClick={() => history.back()}>Hủy</button>
-          <button className="btn primary" disabled={saving}>
+          <button className="btn primary" disabled={saving || !data}>
             {saving ? <><span className="spin" />Đang lưu...</> : 'Lưu và giao'}
           </button>
         </div>

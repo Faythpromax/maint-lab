@@ -31,6 +31,7 @@ Server nghe `http://127.0.0.1:3000`. Cài đặt: xem `README.md`.
 | 409 | `invalid_state` | Trạng thái phiếu không cho thao tác này |
 | 409 | `request_id_reused` | `requestId` đã dùng với nội dung khác |
 | 413 | `payload_too_large` | Ảnh quá 5 MiB hoặc JSON quá 1 MB |
+| 429 | `too_many_attempts` | Đã sai 5 lần đăng nhập trong 15 phút cho email đó |
 | 422 | `invalid_input` | Dữ liệu sai hoặc thiếu; file không phải JPEG/PNG đọc được |
 | 422 | `invalid_body` | JSON hỏng |
 | 422 | `photo_required` | Nộp khi chưa có ảnh tính được |
@@ -55,7 +56,9 @@ Ba danh sách trả mảng JSON, tối đa **500 dòng**, lọc theo quyền tr�
 Không cần token. `200 {"status":"ok"}`. Không kiểm database.
 
 ### `POST /api/auth/login`
-Body `{email, password}`, đều bắt buộc. Email không phân biệt hoa thường. Trả `200 {accessToken}`. Lỗi: 401 `invalid_credentials`, 422.
+Body `{email, password}`, đều bắt buộc. Email không phân biệt hoa thường, tối đa 254 ký tự. Trả `200 {accessToken}`. Lỗi: 401 `invalid_credentials`, 422, 429 `too_many_attempts`.
+
+Mỗi email được sai 5 lần trong 15 phút (tính từ lần sai đầu); sau đó mọi lần thử, kể cả đúng mật khẩu, nhận 429 cho tới hết 15 phút. Đăng nhập đúng thì xóa số đếm. Số đếm nằm trong bộ nhớ, mất khi khởi động lại server.
 
 ### `GET /api/me`
 Trả `200 {id, email, name, role}`.

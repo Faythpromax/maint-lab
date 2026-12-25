@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
-import type { User } from '../mock/data'
+import type { User } from '../api'
 
 // Khung chung: sidebar (menu + người dùng) và vùng nội dung
 export default function Layout({ user, onSignOut, children }: {

@@ -224,7 +224,7 @@ stateDiagram-v2
 
 "Quá hạn" không phải trạng thái: một phiếu quá hạn khi `due_at` đã qua và trạng thái còn `assigned` hoặc `in_progress`. Mọi mốc thời gian tính theo UTC (REQ-80).
 
-**Mã lỗi khi từ chối** (mã HTTP đã chốt; ánh xạ sang `ApiErrorKind` còn ở OQ-3)
+**Mã lỗi khi từ chối** (mã HTTP đã chốt; ánh xạ sang `ApiErrorKind` theo ADR 0011, OQ-3)
 
 | Mã | Dùng khi |
 |---|---|
@@ -310,8 +310,8 @@ Năm story lát cắt theo bài 10, mỗi cái kiểm được trong một buổ
 | ID | Câu hỏi chưa chốt | Ai chốt | Cần khi nào | REQ bị chặn |
 |---|---|---|---|---|
 | **OQ-1 — Quá hạn có thành tiêu chí chấm không** | Quản lý mất khả năng phát hiện việc quá hạn, nhưng lần giao này chưa có key result cho nó. W06 đã có bộ lọc "quá hạn". Tác giả chủ động hoãn. REQ-49, REQ-50 và REQ-70 đã phủ phần giao diện theo PDF; chỉ phần key result bị hoãn. | Tác giả | Khi làm lọc quá hạn trên backend, hoặc sau Passable của OKR-1 đến OKR-4 | Không |
-| **OQ-2 — Seed dữ liệu demo** | `web/src/mock/data.ts` đặt hạn P001 = +2 ngày và P006 = +9 giờ; bảng seed của PDF đặt T−1 ngày và T−2 ngày, nên theo PDF tech-a hỏi "quá hạn" mới ra P001 và P006. Mock cũng chỉ có 6 thiết bị so với 10 của MVP. Seed nạp thẳng vào DB, không qua lệnh giao (REQ-68), và mỗi thiết bị có tối đa một phiếu chưa `approved`. | Tác giả | Trước khi dựng seed trên backend (Story 2) | Test của REQ-11, REQ-12 |
-| **OQ-3 — Mã lỗi so với `ApiErrorKind`** | [screens.md](../../../docs/screens.md) dùng 409, 403, 404; PDF thêm 422 và 413; `ApiErrorKind` của mock chỉ có `network`, `session`, `forbidden`, `credentials`, `duplicate` và `CLAUDE.md` cấm đổi. Mã HTTP đã chốt ở mục Mã lỗi; còn lại: thêm kind mới hay ánh xạ vào kind cũ? | Winston (ADR) | Trước Story 1 | REQ-02, REQ-13, REQ-20, REQ-29, REQ-32, REQ-34, REQ-39, REQ-40, REQ-44, REQ-64, REQ-73, INV-7 |
+| **OQ-2 — Seed dữ liệu demo** | `server/seed/seed.ts` đặt hạn P001 = +2 ngày và P006 = +9 giờ; bảng seed của PDF đặt T−1 ngày và T−2 ngày, nên theo PDF tech-a hỏi "quá hạn" mới ra P001 và P006. Seed đã có đủ 10 thiết bị của MVP. Seed nạp thẳng vào DB, không qua lệnh giao (REQ-68), và mỗi thiết bị có tối đa một phiếu chưa `approved`. | Tác giả | Trước khi dựng seed trên backend (Story 2) | Test của REQ-11, REQ-12 |
+| **OQ-3 — Mã lỗi so với `ApiErrorKind`** (đã chốt 25/12) | Giữ 5 loại cũ, thêm `notFound`, `conflict`, `invalid`; bảng ánh xạ ở [ADR 0011](../../../docs/decisions/0011-web-goi-api-va-anh-xa-loi.md). | Winston (ADR) | Trước Story 1 | REQ-02, REQ-13, REQ-20, REQ-29, REQ-32, REQ-34, REQ-39, REQ-40, REQ-44, REQ-64, REQ-73, INV-7 |
 | **OQ-4 — Chỗ lưu hai loại ghi chú** | Đã chốt: ghi chú của quản lý lúc giao (W05) lưu ở `inspections.note` (ADR 0007); ghi chú của kỹ thuật viên lúc nộp (M07) lưu ở `reason` của event `submitted` (ADR 0009). | Winston (ADR) | Trước Story 2 | REQ-07, REQ-27 |
 
 **Rủi ro**

@@ -22,6 +22,6 @@
   summary: Cập nhật `AGENTS.md` cho `PATCH`, trần danh sách và `docs/api.md`.
   evidence: File chỉ dẫn agent còn mô tả `server/` cũ.
 
-- source_plan: none
-  summary: Giới hạn số lần đăng nhập sai ở server, rồi `tailscale serve 3000` (không Funnel), thử `/api/health` từ Android qua 4G và ghi cách làm vào README.
-  evidence: Nửa sau của issue #19, chủ dự án chọn tách khỏi plan nối web (25/12); phải xong trước khi mở server ra ngoài máy.
+- source_plan: `_bmad-output/plan-mlb-16-sub-issue-c-web-noi-api-that.md`
+  summary: Thêm test tự động cho trạng thái màn hình web (hết phiên, W07 bị từ chối, W06 kỹ thuật viên, W05 conflict).
+  evidence: `web/` chỉ có test cho `api.ts` và `isOverdue`; các trạng thái này mới kiểm bằng trình duyệt tự động ngoài repo. Cần thư viện test giao diện, chưa được phép thêm.

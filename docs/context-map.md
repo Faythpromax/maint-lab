@@ -20,8 +20,8 @@ Quy ước nạp context cho agent. Cập nhật khi cấu trúc repo đổi.
 | Sửa một trang                              | `web/src/pages/<Trang>.tsx`                     | Đọc cả file                                                                  |
 | Route, phiên, quyền                        | `web/src/App.tsx`                               | Đọc cả file                                                                  |
 | Khung/menu                                 | `web/src/components/Layout.tsx`                 |                                                                              |
-| Dữ liệu demo, kiểu `User/Device/Ticket`    | `web/src/mock/data.ts`                          |                                                                              |
-| Lỗi/độ trễ API giả, quyền kiểm ở "server"  | `web/src/mock/api.ts`                           |                                                                              |
+| Gọi API, kiểu dữ liệu, ánh xạ lỗi          | `web/src/api.ts`                                | Đọc cả file; hợp đồng ở `docs/api.md`                                        |
+| Loại lỗi `ApiErrorKind`                    | `docs/decisions/0011-web-goi-api-va-anh-xa-loi.md` | Đọc cả file                                                               |
 | Vì sao chọn cách này                       | `docs/decisions/`                               | Grep từ khóa, đọc ADR có trạng thái "đang áp dụng"; bỏ qua ADR "đã thay thế" |
 | Nghiệm thu một việc                        | `docs/acceptance.md`                            | Đọc cả file khi kiểm tiêu chí                                                |
 | Kịch bản SC01–SC07                         | `docs/scenarios.md`                             | Chỉ đọc mục SC cần, ví dụ Grep `^## SC03`                                    |
@@ -43,5 +43,5 @@ Quy ước nạp context cho agent. Cập nhật khi cấu trúc repo đổi.
 
 - Short-term (theo task): `docs/handoff.md`. Long-term (nhiều task): `CLAUDE.md`, `AGENTS.md`, `docs/decisions/`.
 - Cache giảm chi phí nhưng không thay thế việc nạp đúng file; số cache tăng không chứng minh context chính xác hơn.
-- Không lưu credential hay dữ liệu người dùng thật vào bất kỳ file nào ở trên. Mật khẩu trong `data.ts` chỉ là dữ liệu mock.
+- Không lưu credential hay dữ liệu người dùng thật vào bất kỳ file nào ở trên.
 

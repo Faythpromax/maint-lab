@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { createApp } from "../src/app.js";
@@ -94,5 +94,32 @@ describe("GET /api/me", () => {
     expect(r.status).toBe(413);
     expect(r.body).toMatchObject({ code: "payload_too_large" });
     expect(r.body.requestId).toBeTruthy();
+  });
+});
+
+describe("giới hạn đăng nhập sai", () => {
+  afterEach(() => vi.useRealTimers());
+  const wrong = async (email: string, times: number) => {
+    for (let i = 0; i < times; i++) expect((await login(email, "sai")).status).toBe(401);
+  };
+
+  it("sau 5 lần sai: 429 kể cả đúng mật khẩu, không phân biệt hoa thường, hết 15 phút thì vào được", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await wrong("tech-b@gmail.com", 5);
+    const r = await login("Tech-B@gmail.com");
+    expect([r.status, r.body.code]).toEqual([429, "too_many_attempts"]);
+    expect(r.body.message).toContain("15 phút");
+    expect((await login("manager@gmail.com")).status).toBe(200);
+    vi.setSystemTime(Date.now() + 15 * 60_000 + 1000);
+    expect((await login("tech-b@gmail.com")).status).toBe(200);
+  });
+  it("đăng nhập đúng thì đếm lại từ đầu", async () => {
+    await wrong("manager@gmail.com", 4);
+    expect((await login("manager@gmail.com")).status).toBe(200);
+    await wrong("manager@gmail.com", 5);
+  });
+  it("gửi song song cũng chỉ được 5 lần", async () => {
+    const all = await Promise.all(Array.from({ length: 8 }, () => login("song-song@gmail.com", "sai")));
+    expect(all.map((r) => r.status).sort()).toEqual([401, 401, 401, 401, 401, 429, 429, 429]);
   });
 });

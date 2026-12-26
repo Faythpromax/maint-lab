@@ -4,4 +4,6 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // Web gọi cùng origin /api (ADR 0011); `vite preview` dùng lại proxy này
+  server: { proxy: { '/api': 'http://127.0.0.1:3000' } },
 })

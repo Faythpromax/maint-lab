@@ -1,21 +1,19 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
-import { ApiError, createDevice, listDevices } from '../mock/api'
-import type { Device } from '../mock/data'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { ApiError, createAsset, errorText, listAssets, updateAsset } from '../api'
+import type { Asset } from '../api'
+import { LoadError, Skeleton } from '../components/Feedback'
+import { useLoad } from '../useLoad'
 
-type Errors = { code?: string; name?: string; form?: string }
+type Errors = { code?: string; name?: string; form?: string; retry?: boolean }
 
-// W03: danh sách thiết bị — tải, tìm kiếm, thêm mới (không sửa ở vòng đầu)
-export default function Devices() {
+// W03: danh sách thiết bị — tải, tìm kiếm, thêm mới, sửa tên và vị trí
+export default function Devices({ onExpire }: { onExpire: () => void }) {
   const navigate = useNavigate()
-  const [list, setList] = useState<Device[] | null>(null)
-  const [failed, setFailed] = useState(false)
+  const { data: list, error, reload, update } = useLoad(listAssets, onExpire)
   const [q, setQ] = useState('')
-  const [adding, setAdding] = useState(false)
-
-  const fetchList = () => listDevices().then(setList, () => setFailed(true))
-  const retry = () => { setList(null); setFailed(false); fetchList() }
-  useEffect(() => { fetchList() }, [])
+  // 'new': thêm mới; một thiết bị: sửa; null: đóng form
+  const [editing, setEditing] = useState<Asset | 'new' | null>(null)
 
   const needle = q.trim().toLowerCase()
   const shown = list?.filter((d) => `${d.code} ${d.name} ${d.location}`.toLowerCase().includes(needle))
@@ -28,7 +26,7 @@ export default function Devices() {
           <h1>Danh sách thiết bị</h1>
           <p className="muted">Quản lý thông tin thiết bị, in mã QR và điều phối phiếu kiểm tra định kỳ.</p>
         </div>
-        <button className="btn primary" disabled={!list} onClick={() => setAdding(true)}>+ Thêm thiết bị</button>
+        <button className="btn primary" disabled={!list} onClick={() => setEditing('new')}>+ Thêm thiết bị</button>
       </div>
 
       {/* Ô tìm kiếm (mã / tên / vị trí) */}
@@ -39,21 +37,15 @@ export default function Devices() {
       </div>
 
       {/* Nội dung chính theo trạng thái: lỗi API / đang tải / rỗng / không kết quả / bảng */}
-      {failed ? (
-        <div className="card empty">
-          <h3>Không thể tải danh sách thiết bị</h3>
-          <p className="muted">Không kết nối được máy chủ. Vui lòng thử lại.</p>
-          <button className="btn primary" onClick={retry}>Thử lại</button>
-        </div>
+      {error ? (
+        <LoadError title="Không thể tải danh sách thiết bị" error={error} onRetry={reload} />
       ) : !shown ? (
-        <div className="card table">
-          {[0, 1, 2, 3].map((i) => <div key={i} style={{ padding: 20 }}><div className="skel" /></div>)}
-        </div>
+        <Skeleton />
       ) : list!.length === 0 ? (
         <div className="card empty">
           <h3>Chưa có thiết bị nào trong hệ thống</h3>
           <p className="muted">Hãy thêm thiết bị đầu tiên để tạo mã QR và giao phiếu.</p>
-          <button className="btn primary" onClick={() => setAdding(true)}>Thêm thiết bị ngay</button>
+          <button className="btn primary" onClick={() => setEditing('new')}>Thêm thiết bị ngay</button>
         </div>
       ) : shown.length === 0 ? (
         <div className="card empty">
@@ -66,8 +58,12 @@ export default function Devices() {
             <thead><tr><th>Mã thiết bị</th><th>Tên thiết bị</th><th>Vị trí</th><th /></tr></thead>
             <tbody>
               {shown.map((d) => (
-                <tr key={d.code} onClick={() => navigate(`/devices/${d.code}`)}>
-                  <td><strong>{d.code}</strong></td><td>{d.name}</td><td>{d.location}</td><td>Chi tiết →</td>
+                <tr key={d.id} onClick={() => navigate(`/devices/${d.id}`)}>
+                  <td><strong>{d.code}</strong></td><td>{d.name}</td><td>{d.location}</td>
+                  <td>
+                    <button className="btn" onClick={(e) => { e.stopPropagation(); setEditing(d) }}>Sửa</button>{' '}
+                    <Link to={`/devices/${d.id}`} onClick={(e) => e.stopPropagation()}>Chi tiết →</Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -75,22 +71,29 @@ export default function Devices() {
         </div>
       )}
 
-      {adding && (
-        <AddDevice
-          onClose={() => setAdding(false)}
-          onSaved={(d) => { setList((l) => [...(l ?? []), d]); setAdding(false) }}
+      {editing && (
+        <DeviceForm
+          device={editing === 'new' ? undefined : editing}
+          onExpire={onExpire}
+          onClose={() => setEditing(null)}
+          onSaved={(d) => {
+            update((l) => [...l.filter((x) => x.id !== d.id), d].sort((a, b) => a.code.localeCompare(b.code)))
+            setEditing(null)
+          }}
         />
       )}
     </>
   )
 }
 
-// Modal thêm thiết bị: kiểm tra mã/tên → gọi API → lỗi hiện ngay tại ô, giữ nguyên dữ liệu
-function AddDevice({ onClose, onSaved }: { onClose: () => void; onSaved: (d: Device) => void }) {
-  const [f, setF] = useState<Device>({ code: '', name: '', location: '' })
+// Modal thêm/sửa: kiểm tra mã/tên → gọi API → lỗi hiện ngay tại ô, giữ nguyên dữ liệu
+function DeviceForm({ device, onClose, onSaved, onExpire }: {
+  device?: Asset; onClose: () => void; onSaved: (d: Asset) => void; onExpire: () => void
+}) {
+  const [f, setF] = useState({ code: device?.code ?? '', name: device?.name ?? '', location: device?.location ?? '' })
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
-  const set = (k: keyof Device) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -102,11 +105,15 @@ function AddDevice({ onClose, onSaved }: { onClose: () => void; onSaved: (d: Dev
     if (next.code || next.name) return
 
     setSaving(true)
+    const body = { name: f.name.trim(), location: f.location.trim() }
     try {
-      onSaved(await createDevice({ code: f.code.trim(), name: f.name.trim(), location: f.location.trim() }))
+      onSaved(await (device ? updateAsset(device.id, body) : createAsset({ code: f.code.trim(), ...body })))
     } catch (err) {
-      const duplicate = err instanceof ApiError && err.kind === 'duplicate'
-      setErrors(duplicate ? { code: `Mã thiết bị “${f.code.trim()}” đã được sử dụng. Vui lòng chọn mã khác.` } : { form: 'Không thể lưu thiết bị. Kiểm tra kết nối rồi thử lại.' })
+      const kind = err instanceof ApiError ? err.kind : 'network'
+      if (kind === 'session') return onExpire()
+      setErrors(kind === 'duplicate'
+        ? { code: `Mã thiết bị “${f.code.trim()}” đã được sử dụng. Vui lòng chọn mã khác.` }
+        : { form: `Không thể lưu thiết bị. ${errorText(err)}`, retry: kind === 'network' })
       setSaving(false)
     }
   }
@@ -114,11 +121,16 @@ function AddDevice({ onClose, onSaved }: { onClose: () => void; onSaved: (d: Dev
   return (
     <div className="overlay">
       <form className="card modal" onSubmit={save}>
-        <h2 style={{ margin: 0 }}>Thêm thiết bị mới</h2>
-        {errors.form && <div className="banner">{errors.form}</div>}
+        <h2 style={{ margin: 0 }}>{device ? `Sửa thiết bị ${device.code}` : 'Thêm thiết bị mới'}</h2>
+        {errors.form && (
+          <div className="banner" role="alert">
+            {errors.form}
+            {errors.retry && <button className="btn">Thử lại</button>}
+          </div>
+        )}
 
         <label>Mã thiết bị *</label>
-        <input className={errors.code ? 'bad' : ''} placeholder="TB-007" value={f.code} disabled={saving} onChange={set('code')} />
+        <input className={errors.code ? 'bad' : ''} placeholder="TB-007" value={f.code} disabled={saving || !!device} onChange={set('code')} />
         {errors.code && <div className="err">{errors.code}</div>}
 
         <label>Tên thiết bị *</label>

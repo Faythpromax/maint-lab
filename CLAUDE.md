@@ -21,7 +21,7 @@ Cấu trúc repo, lệnh kiểm và quy ước cơ bản nằm ở `AGENTS.md`; 
 - Ảnh tối chỉ cảnh báo để chụp lại, không kết luận thiết bị hỏng.
 - Làm đúng các trạng thái ghi ở mục màn đó trong `docs/screens.md` (loading, rỗng, lỗi, hết phiên...); không thêm trạng thái ngoài đặc tả.
 - Kết quả từ mock không được ghi là kết quả live; thiếu tài khoản/thiết bị thật thì ghi rõ là bị chặn.
-- Giữ nguyên các loại lỗi của mock API (xem `ApiErrorKind` trong `mock/api.ts`) để sau này thay bằng backend thật không phải sửa màn. (Tạm giữ đến khi backend chạy được và OQ-3 chốt.)
+- Giữ nguyên các loại lỗi `ApiErrorKind` (`web/src/api.ts`, ADR 0011) để màn không phải sửa khi server đổi.
 
 ## Cách làm việc
 

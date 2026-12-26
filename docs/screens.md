@@ -88,6 +88,7 @@ W07: Chi tiết phiếu & lịch sử
 + Loading: Đang tải chi tiết và ảnh
 + Rỗng: Chưa có ảnh thì hiện "Chưa có ảnh"
 + Không có quyền / không tồn tại: API trả 403 hoặc 404 thì chỉ báo "Không xem được phiếu này", không hiện bất kỳ ảnh hay lịch sử nào
++ Lỗi API: Không tải được phiếu (mất mạng, lỗi server) thì báo lỗi kèm nút thử lại
 + Lỗi tải ảnh: Báo riêng phần ảnh kèm nút thử lại; hết phiên (401) không được hiểu là ảnh hỏng
 - Điều kiện được thao tác: Chỉ người có quyền với phiếu. Kỹ thuật viên khác đoán đúng mã phiếu cũng không xem được
 

@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError, createAsset, errorText, listAssets, updateAsset } from '../api'
 import type { Asset } from '../api'
-import { LoadError, Skeleton } from '../components/Feedback'
+import { LoadError } from '../components/Feedback'
+import { IconCheck, IconCheckCircle, IconChip, IconInfo, IconOffline, IconPin, IconPlus, IconRefresh, IconSearch, IconX } from '../components/Icons'
 import { useLoad } from '../useLoad'
 
-type Errors = { code?: string; name?: string; form?: string; retry?: boolean }
+type Errors = { code?: string; name?: string; form?: string; retry?: boolean; duplicate?: boolean }
 
 // W03: danh sách thiết bị — tải, tìm kiếm, thêm mới, sửa tên và vị trí
 export default function Devices({ onExpire }: { onExpire: () => void }) {
@@ -14,60 +15,111 @@ export default function Devices({ onExpire }: { onExpire: () => void }) {
   const [q, setQ] = useState('')
   // 'new': thêm mới; một thiết bị: sửa; null: đóng form
   const [editing, setEditing] = useState<Asset | 'new' | null>(null)
+  const addButton = useRef<HTMLButtonElement>(null)
+  // Nút đã mở form có thể biến mất sau khi lưu (trạng thái rỗng, dòng rời kết quả tìm): đưa focus về nút thêm
+  useEffect(() => {
+    if (!editing && document.activeElement === document.body) addButton.current?.focus()
+  }, [editing])
+
+  // WebKit không focus nút khi bấm chuột: tự focus để đóng form thì trình duyệt trả focus về đúng nút
+  const openForm = (e: React.MouseEvent<HTMLButtonElement>, target: Asset | 'new') => {
+    e.currentTarget.focus()
+    setEditing(target)
+  }
 
   const needle = q.trim().toLowerCase()
   const shown = list?.filter((d) => `${d.code} ${d.name} ${d.location}`.toLowerCase().includes(needle))
 
+  const empty = list?.length === 0
+  const noMatch = !empty && shown?.length === 0
+
   return (
     <>
-      <div className="row">
+      {!!error && <LoadError title="Không thể tải danh sách thiết bị" error={error} />}
+
+      <div className={`row stat-head top${error ? ' dim' : ''}`}>
         <div>
-          <div className="crumb">Hệ thống / Thiết bị</div>
+          <div className="crumb">Hệ thống / <b>Thiết bị</b></div>
           <h1>Danh sách thiết bị</h1>
-          <p className="muted">Quản lý thông tin thiết bị, in mã QR và điều phối phiếu kiểm tra định kỳ.</p>
+          <p>Quản lý thông tin thiết bị, in mã QR và điều phối phiếu kiểm tra.</p>
         </div>
-        <button className="btn primary" disabled={!list} onClick={() => setEditing('new')}>+ Thêm thiết bị</button>
+        <button ref={addButton} className="btn primary" disabled={!list} onClick={(e) => openForm(e, 'new')}><IconPlus />Thêm thiết bị</button>
       </div>
 
       {/* Ô tìm kiếm (mã / tên / vị trí) */}
-      <div className="card row" style={{ marginTop: 16, padding: 16 }}>
-        <input style={{ maxWidth: 480 }} placeholder="Tìm kiếm theo mã, tên hoặc vị trí thiết bị..."
-          value={q} disabled={!list} onChange={(e) => setQ(e.target.value)} />
-        <span className="muted">Tổng số: <strong>{list?.length ?? 0}</strong> thiết bị</span>
-      </div>
+      {!error && (
+        <div className={`card row searchbar${empty ? ' dim' : ''}`}>
+          {!list ? <div className="skel field" /> : (
+            <div className="search">
+              <IconSearch />
+              <input aria-label="Tìm kiếm thiết bị" placeholder="Tìm kiếm theo mã, tên hoặc vị trí thiết bị..."
+                value={q} disabled={empty} onChange={(e) => setQ(e.target.value)} />
+              {q && <button type="button" aria-label="Xóa từ khóa" onClick={() => setQ('')}><IconX /></button>}
+            </div>
+          )}
+          {!list ? (
+            <span className="fetching"><span className="spin" />Đang tải dữ liệu thiết bị từ máy chủ...</span>
+          ) : noMatch ? (
+            <span className="muted">Kết quả: <strong>0</strong> thiết bị khớp</span>
+          ) : (
+            <span className="muted total">
+              <span>Tổng số: <strong>{list.length}</strong> thiết bị</span>
+              <span className="source"><IconCheckCircle />Dữ liệu từ máy chủ API</span>
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Nội dung chính theo trạng thái: lỗi API / đang tải / rỗng / không kết quả / bảng */}
       {error ? (
-        <LoadError title="Không thể tải danh sách thiết bị" error={error} onRetry={reload} />
-      ) : !shown ? (
-        <Skeleton />
-      ) : list!.length === 0 ? (
-        <div className="card empty">
-          <h3>Chưa có thiết bị nào trong hệ thống</h3>
-          <p className="muted">Hãy thêm thiết bị đầu tiên để tạo mã QR và giao phiếu.</p>
-          <button className="btn primary" onClick={() => setEditing('new')}>Thêm thiết bị ngay</button>
+        <div className="card empty plain">
+          <div className="ring bad-ring"><IconOffline /></div>
+          <h3>Dữ liệu thiết bị tạm thời gián đoạn</h3>
+          <p>Nhấn nút “Thử lại” bên dưới để nạp lại danh sách mà không cần tải lại toàn bộ trang.</p>
+          <button className="btn primary" onClick={reload}><IconRefresh />Thử lại</button>
         </div>
-      ) : shown.length === 0 ? (
-        <div className="card empty">
+      ) : empty ? (
+        <div className="card empty start wide">
+          <div className="ring"><IconChip /></div>
+          <h3>Chưa có thiết bị nào trong hệ thống</h3>
+          <p>Hệ thống chưa ghi nhận máy móc hay thiết bị nào. Hãy thêm thiết bị đầu tiên để tạo mã QR và bắt đầu phân công phiếu kiểm tra.</p>
+          <button className="btn primary" onClick={(e) => openForm(e, 'new')}><IconPlus />Thêm thiết bị ngay</button>
+        </div>
+      ) : noMatch ? (
+        <div className="card empty plain">
+          <div className="ring grey-ring"><IconSearch /></div>
           <h3>Không có kết quả</h3>
-          <p className="muted">Không có thiết bị khớp “{q}”. Thử từ khóa khác.</p>
+          <p>Không tìm thấy thiết bị nào khớp với từ khóa <b>“{q}”</b>. Vui lòng kiểm tra lại mã hoặc vị trí tìm kiếm.</p>
+          <button className="btn" onClick={() => setQ('')}><IconX />Xóa bộ lọc &amp; Xem tất cả</button>
         </div>
       ) : (
-        <div className="card table">
+        <div className="card table devices" aria-busy={!shown} aria-label={shown ? undefined : 'Đang tải'}>
           <table>
             <thead><tr><th>Mã thiết bị</th><th>Tên thiết bị</th><th>Vị trí</th><th /></tr></thead>
             <tbody>
-              {shown.map((d) => (
+              {!shown ? Array.from({ length: 6 }, (_, i) => (
+                <tr key={i}>{Array.from({ length: 4 }, (_, j) => <td key={j}><div className="skel" /></td>)}</tr>
+              )) : shown.map((d) => (
                 <tr key={d.id} onClick={() => navigate(`/devices/${d.id}`)}>
-                  <td><strong>{d.code}</strong></td><td>{d.name}</td><td>{d.location}</td>
+                  <td><span className="code mono">{d.code}</span></td>
+                  <td className="name">{d.name}</td>
+                  <td>{d.location ? <span className="chip"><IconPin />{d.location}</span> : '—'}</td>
                   <td>
-                    <button className="btn" onClick={(e) => { e.stopPropagation(); setEditing(d) }}>Sửa</button>{' '}
-                    <Link to={`/devices/${d.id}`} onClick={(e) => e.stopPropagation()}>Chi tiết →</Link>
+                    <button className="btn sm" onClick={(e) => { e.stopPropagation(); openForm(e, d) }}>Sửa</button>
+                    <Link to={`/devices/${d.id}`} onClick={(e) => e.stopPropagation()}>Chi tiết <span aria-hidden="true">→</span></Link>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <div className="row tfoot">
+            {!shown ? <div className="skel" /> : (
+              <>
+                <span>Hiển thị {shown.length} / {list!.length} thiết bị</span>
+                <i>Bấm vào bất kỳ dòng nào để xem chi tiết thiết bị &amp; QR</i>
+              </>
+            )}
+          </div>
         </div>
       )}
 
@@ -93,6 +145,24 @@ function DeviceForm({ device, onClose, onSaved, onExpire }: {
   const [f, setF] = useState({ code: device?.code ?? '', name: device?.name ?? '', location: device?.location ?? '' })
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  // Layout effect để close() chạy khi node còn trong DOM, nhờ đó trình duyệt trả focus về nút đã mở
+  useLayoutEffect(() => {
+    const el = dialog.current!
+    el.showModal()
+    el.querySelector<HTMLInputElement>('input:not(:disabled)')!.focus()
+    return () => el.close()
+  }, [])
+  // Nghe ở window vì focus có thể nằm ở body (ô bị disabled khi đang lưu); chặn keydown vì Chrome chỉ cho hủy "cancel" một lần
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return
+      e.preventDefault()
+      if (!saving) onClose()
+    }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [saving, onClose])
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
 
   const save = async (e: React.FormEvent) => {
@@ -112,41 +182,74 @@ function DeviceForm({ device, onClose, onSaved, onExpire }: {
       const kind = err instanceof ApiError ? err.kind : 'network'
       if (kind === 'session') return onExpire()
       setErrors(kind === 'duplicate'
-        ? { code: `Mã thiết bị “${f.code.trim()}” đã được sử dụng. Vui lòng chọn mã khác.` }
+        ? { duplicate: true, code: `Mã thiết bị “${f.code.trim()}” đã được sử dụng. Vui lòng chọn mã khác.` }
         : { form: `Không thể lưu thiết bị. ${errorText(err)}`, retry: kind === 'network' })
       setSaving(false)
     }
   }
 
+  // Số lỗi tại ô, để hiện banner đầu form
+  const invalid = [errors.code, errors.name].filter(Boolean).length
+  const fieldError = (id: string, text: string) => <div className="err" id={id}><IconInfo />{text}</div>
+
   return (
-    <div className="overlay">
-      <form className="card modal" onSubmit={save}>
-        <h2 style={{ margin: 0 }}>{device ? `Sửa thiết bị ${device.code}` : 'Thêm thiết bị mới'}</h2>
-        {errors.form && (
+    <dialog className="card modal" ref={dialog} aria-labelledby="d-title"
+      // Trình duyệt có thể đóng dialog không qua keydown (vd. cử chỉ back trên Android)
+      onClose={(e) => {
+        if (e.currentTarget.open) return // close() + showModal() của StrictMode: event đến sau khi đã mở lại
+        if (saving) e.currentTarget.showModal()
+        else onClose()
+      }}>
+      <form onSubmit={save}>
+        <div className="modal-head">
+          <span className="mark">{device ? <IconChip /> : <IconPlus />}</span>
+          <h2 id="d-title">{device ? `Sửa thiết bị ${device.code}` : 'Thêm thiết bị mới'}</h2>
+          {saving
+            ? <span className="fetching"><span className="spin" />Đang gửi dữ liệu...</span>
+            : <button type="button" className="close" aria-label="Đóng" onClick={onClose}><IconX /></button>}
+        </div>
+        {(errors.form || invalid > 0) && (
           <div className="banner" role="alert">
-            {errors.form}
-            {errors.retry && <button className="btn">Thử lại</button>}
+            <IconInfo />
+            <span className="grow">
+              {errors.form ?? <><b>Không thể lưu thông tin:</b> Vui lòng kiểm tra lại {invalid} lỗi bên dưới. Dữ liệu đã nhập được giữ nguyên.</>}
+            </span>
+            {errors.retry && <button className="btn sm">Thử lại</button>}
           </div>
         )}
 
-        <label>Mã thiết bị *</label>
-        <input className={errors.code ? 'bad' : ''} placeholder="TB-007" value={f.code} disabled={saving || !!device} onChange={set('code')} />
-        {errors.code && <div className="err">{errors.code}</div>}
+        <div className="modal-body">
+          <div className="field-head">
+            <label htmlFor="d-code">Mã thiết bị <span className="req">*</span></label>
+            {errors.code && <span>{errors.duplicate ? 'Mã đã tồn tại' : 'Bắt buộc'}</span>}
+          </div>
+          <input id="d-code" className={`mono${errors.code ? ' bad' : ''}`} placeholder="TB-007" value={f.code} disabled={saving || !!device} onChange={set('code')}
+            aria-invalid={!!errors.code} aria-describedby={errors.code ? 'd-code-err' : undefined} />
+          {errors.code && fieldError('d-code-err', errors.code)}
 
-        <label>Tên thiết bị *</label>
-        <input className={errors.name ? 'bad' : ''} placeholder="Ví dụ: Máy tiện CNC 3 trục" value={f.name} disabled={saving} onChange={set('name')} />
-        {errors.name && <div className="err">{errors.name}</div>}
+          <div className="field-head">
+            <label htmlFor="d-name">Tên thiết bị <span className="req">*</span></label>
+            {errors.name && <span>Bắt buộc</span>}
+          </div>
+          <input id="d-name" className={errors.name ? 'bad' : ''} placeholder="Ví dụ: Máy tiện CNC 3 trục" value={f.name} disabled={saving} onChange={set('name')}
+            aria-invalid={!!errors.name} aria-describedby={errors.name ? 'd-name-err' : undefined} />
+          {errors.name && fieldError('d-name-err', errors.name)}
 
-        <label>Vị trí lắp đặt (tùy chọn)</label>
-        <input value={f.location} disabled={saving} onChange={set('location')} />
+          <div className="field-head">
+            <label htmlFor="d-location">Vị trí lắp đặt <small>(tùy chọn)</small></label>
+          </div>
+          <input id="d-location" value={f.location} disabled={saving} onChange={set('location')} />
+
+          {saving && <div className="banner warn note"><IconInfo />Đang lưu thiết bị. Vui lòng không đóng cửa sổ.</div>}
+        </div>
 
         <div className="actions">
           <button type="button" className="btn" disabled={saving} onClick={onClose}>Hủy bỏ</button>
           <button className="btn primary" disabled={saving}>
-            {saving ? <><span className="spin" />Đang lưu thiết bị...</> : 'Lưu thiết bị'}
+            {saving ? <><span className="spin" />Đang lưu thiết bị...</> : <><IconCheck />Lưu thiết bị</>}
           </button>
         </div>
       </form>
-    </div>
+    </dialog>
   )
 }

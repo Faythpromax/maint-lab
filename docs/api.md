@@ -42,7 +42,7 @@ Thứ tự kiểm: đăng nhập → vai trò → quyền với phiếu → body
 
 ### Danh sách
 
-Ba danh sách trả mảng JSON, tối đa **500 dòng**, lọc theo quyền trước khi cắt, không phân trang và không nhận tham số lọc (ADR 0010). Server không báo đã cắt: nhận đủ 500 dòng nghĩa là có thể còn nữa, nên số đếm chỉ là tối thiểu.
+Ba danh sách trả mảng JSON, tối đa **500 dòng**, lọc theo quyền trước khi cắt, không phân trang (ADR 0010). Tham số lọc duy nhất là `assetId` của `GET /api/inspections` (ADR 0013). Server không báo đã cắt: nhận đủ 500 dòng nghĩa là có thể còn nữa, nên số đếm chỉ là tối thiểu.
 
 | Danh sách | Thứ tự |
 |---|---|
@@ -104,6 +104,8 @@ Ghi chú nộp là `reason` của event `to = "submitted"` mới nhất (`null` 
 
 ### `GET /api/inspections`
 Danh sách phiếu (không kèm `events`, `photos`). Kỹ thuật viên chỉ thấy phiếu của mình.
+
+Query `assetId?` (UUID): chỉ lấy phiếu của thiết bị đó, lọc trước khi cắt 500 dòng (ADR 0013). Lọc quyền vẫn áp dụng: thiết bị không có, hoặc không có phiếu nào của người gọi, trả `[]`. Sai định dạng, rỗng hoặc lặp tham số: 422 `invalid_input`.
 
 ### `GET /api/inspections/:id`
 Chi tiết phiếu. Kỹ thuật viên xem phiếu người khác nhận 404.

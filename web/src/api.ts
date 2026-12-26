@@ -84,7 +84,8 @@ export const listAssets = () => request<Asset[]>('/assets')
 export const createAsset = (a: Pick<Asset, 'code' | 'name' | 'location'>) => send<Asset>('POST', '/assets', a)
 export const updateAsset = (id: string, a: Pick<Asset, 'name' | 'location'>) => send<Asset>('PATCH', `/assets/${encodeURIComponent(id)}`, a)
 export const listTechnicians = () => request<Person[]>('/technicians')
-export const listInspections = () => request<Inspection[]>('/inspections')
+export const listInspections = (assetId?: string) =>
+  request<Inspection[]>(assetId ? `/inspections?assetId=${encodeURIComponent(assetId)}` : '/inspections')
 export const getInspection = (id: string) => request<InspectionDetail>(`/inspections/${encodeURIComponent(id)}`)
 export const createInspection = (body: { assetId: string; assignedTo: string; dueAt: string; note: string }) =>
   send<InspectionDetail>('POST', '/inspections', body)

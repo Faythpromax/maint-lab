@@ -6,7 +6,7 @@ Web quản lý thiết bị & bảo trì (React 19 + TypeScript + Vite) gọi AP
 - `web/src/App.tsx`: route (React Router, `BrowserRouter` ở `main.tsx`), phiên trong `sessionStorage`, phân quyền route.
 - `web/src/pages/`: một file một màn (Login W01, Overview W02, Devices W03, DeviceDetail W04, NewTicket W05, TicketList W06, TicketDetail W07).
 - `web/src/api.ts`: lớp gọi API, kiểu dữ liệu, ánh xạ lỗi (ADR 0011), test ở `api.test.ts`; `useLoad.ts` (tải, Thử lại, hết phiên), `format.ts`.
-- `web/src/components/`: `Layout.tsx` (khung chung), `Feedback.tsx` (khung chờ, báo lỗi tải).
+- `web/src/components/`: `Layout.tsx` (khung chung), `Feedback.tsx` (báo lỗi tải), `Icons.tsx` (icon SVG), `StatusBadge.tsx` (badge trạng thái phiếu).
 - `server/`: API Express + PostgreSQL. `src/app.ts` (createApp), `routes/`, `services/` (transaction của lệnh ghi, lưu ảnh), `middleware/`, `db/`; ảnh tải lên ở `uploads/` (`UPLOAD_DIR`, không commit); `migrations/*.sql`, `seed/seed.ts`, `tests/`; `.env` từ `.env.example` (không commit).
 - `docs/`: `screens.md` (danh mục màn), `handoff.md` (trạng thái task), `api.md` (hợp đồng API), `decisions/` (quyết định dài hạn), `context-map.md`.
 - `design/screens/`: ảnh thiết kế theo ID màn.

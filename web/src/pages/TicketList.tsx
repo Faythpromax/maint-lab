@@ -75,8 +75,8 @@ export default function TicketList({ user, onExpire }: { user: User; onExpire: (
     <>
       {!!error && <LoadError title="Không thể tải danh sách phiếu" error={error} onRetry={reload} />}
 
-      <div className={`row stat-head${error ? ' dim' : ''}`}>
-        <div>
+      <div className="row stat-head">
+        <div className={error ? 'dim' : ''}>
           <div className="crumb">{manager ? <>Hệ thống / <b>Phiếu kiểm tra</b></> : <>Kỹ thuật / <b>Phiếu kiểm tra của tôi</b></>}</div>
           <div className="title">
             <h1>{manager ? 'Danh sách phiếu kiểm tra' : 'Phiếu kiểm tra được giao'}</h1>

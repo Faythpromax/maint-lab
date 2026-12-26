@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError, createAsset, errorText, listAssets, updateAsset } from '../api'
 import type { Asset } from '../api'
@@ -15,6 +15,17 @@ export default function Devices({ onExpire }: { onExpire: () => void }) {
   const [q, setQ] = useState('')
   // 'new': thêm mới; một thiết bị: sửa; null: đóng form
   const [editing, setEditing] = useState<Asset | 'new' | null>(null)
+  const addButton = useRef<HTMLButtonElement>(null)
+  // Nút đã mở form có thể biến mất sau khi lưu (trạng thái rỗng, dòng rời kết quả tìm): đưa focus về nút thêm
+  useEffect(() => {
+    if (!editing && document.activeElement === document.body) addButton.current?.focus()
+  }, [editing])
+
+  // WebKit không focus nút khi bấm chuột: tự focus để đóng form thì trình duyệt trả focus về đúng nút
+  const openForm = (e: React.MouseEvent<HTMLButtonElement>, target: Asset | 'new') => {
+    e.currentTarget.focus()
+    setEditing(target)
+  }
 
   const needle = q.trim().toLowerCase()
   const shown = list?.filter((d) => `${d.code} ${d.name} ${d.location}`.toLowerCase().includes(needle))
@@ -32,7 +43,7 @@ export default function Devices({ onExpire }: { onExpire: () => void }) {
           <h1>Danh sách thiết bị</h1>
           <p>Quản lý thông tin thiết bị, in mã QR và điều phối phiếu kiểm tra.</p>
         </div>
-        <button className="btn primary" disabled={!list} onClick={() => setEditing('new')}><IconPlus />Thêm thiết bị</button>
+        <button ref={addButton} className="btn primary" disabled={!list} onClick={(e) => openForm(e, 'new')}><IconPlus />Thêm thiết bị</button>
       </div>
 
       {/* Ô tìm kiếm (mã / tên / vị trí) */}
@@ -72,7 +83,7 @@ export default function Devices({ onExpire }: { onExpire: () => void }) {
           <div className="ring"><IconChip /></div>
           <h3>Chưa có thiết bị nào trong hệ thống</h3>
           <p>Hệ thống chưa ghi nhận máy móc hay thiết bị nào. Hãy thêm thiết bị đầu tiên để tạo mã QR và bắt đầu phân công phiếu kiểm tra.</p>
-          <button className="btn primary" onClick={() => setEditing('new')}><IconPlus />Thêm thiết bị ngay</button>
+          <button className="btn primary" onClick={(e) => openForm(e, 'new')}><IconPlus />Thêm thiết bị ngay</button>
         </div>
       ) : noMatch ? (
         <div className="card empty plain">
@@ -94,7 +105,7 @@ export default function Devices({ onExpire }: { onExpire: () => void }) {
                   <td className="name">{d.name}</td>
                   <td>{d.location ? <span className="chip"><IconPin />{d.location}</span> : '—'}</td>
                   <td>
-                    <button className="btn sm" onClick={(e) => { e.stopPropagation(); setEditing(d) }}>Sửa</button>
+                    <button className="btn sm" onClick={(e) => { e.stopPropagation(); openForm(e, d) }}>Sửa</button>
                     <Link to={`/devices/${d.id}`} onClick={(e) => e.stopPropagation()}>Chi tiết <span aria-hidden="true">→</span></Link>
                   </td>
                 </tr>
@@ -134,6 +145,24 @@ function DeviceForm({ device, onClose, onSaved, onExpire }: {
   const [f, setF] = useState({ code: device?.code ?? '', name: device?.name ?? '', location: device?.location ?? '' })
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  // Layout effect để close() chạy khi node còn trong DOM, nhờ đó trình duyệt trả focus về nút đã mở
+  useLayoutEffect(() => {
+    const el = dialog.current!
+    el.showModal()
+    el.querySelector<HTMLInputElement>('input:not(:disabled)')!.focus()
+    return () => el.close()
+  }, [])
+  // Nghe ở window vì focus có thể nằm ở body (ô bị disabled khi đang lưu); chặn keydown vì Chrome chỉ cho hủy "cancel" một lần
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return
+      e.preventDefault()
+      if (!saving) onClose()
+    }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [saving, onClose])
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
 
   const save = async (e: React.FormEvent) => {
@@ -164,11 +193,17 @@ function DeviceForm({ device, onClose, onSaved, onExpire }: {
   const fieldError = (id: string, text: string) => <div className="err" id={id}><IconInfo />{text}</div>
 
   return (
-    <div className="overlay">
-      <form className="card modal" onSubmit={save}>
+    <dialog className="card modal" ref={dialog} aria-labelledby="d-title"
+      // Trình duyệt có thể đóng dialog không qua keydown (vd. cử chỉ back trên Android)
+      onClose={(e) => {
+        if (e.currentTarget.open) return // close() + showModal() của StrictMode: event đến sau khi đã mở lại
+        if (saving) e.currentTarget.showModal()
+        else onClose()
+      }}>
+      <form onSubmit={save}>
         <div className="modal-head">
           <span className="mark">{device ? <IconChip /> : <IconPlus />}</span>
-          <h2>{device ? `Sửa thiết bị ${device.code}` : 'Thêm thiết bị mới'}</h2>
+          <h2 id="d-title">{device ? `Sửa thiết bị ${device.code}` : 'Thêm thiết bị mới'}</h2>
           {saving
             ? <span className="fetching"><span className="spin" />Đang gửi dữ liệu...</span>
             : <button type="button" className="close" aria-label="Đóng" onClick={onClose}><IconX /></button>}
@@ -215,6 +250,6 @@ function DeviceForm({ device, onClose, onSaved, onExpire }: {
           </button>
         </div>
       </form>
-    </div>
+    </dialog>
   )
 }

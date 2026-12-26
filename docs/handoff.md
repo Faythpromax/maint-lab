@@ -3,12 +3,31 @@
 <!-- Chỉ ghi trạng thái để phiên sau làm tiếp. Lịch sử → git log; lý do → docs/decisions/. Xong task thì viết lại cho task kế, đừng cộng dồn. -->
 
 ## Trạng thái
-- Branch `feature/mlb-13-backend-dung-chung-va-web-nghiep` (issue chính MLB-13). Sub-issue làm thẳng trên nhánh này, commit ghi mã sub-issue. Phần đọc/tạo của MLB-15 đã commit (`19d5bfe`), chưa push.
-- Sub-issue A đã merge (PR #20). Sub-issue B (MLB-15): đọc, tạo (ADR 0007), **lượt 1: start, ảnh (ADR 0008)** đã commit, chưa push; **lượt 2: submit, approve, reject (ADR 0009)** đã commit (`b1a70a9`), chưa push; **lượt 3: trần 500 dòng (ADR 0010), `PATCH /api/assets/:id`, `docs/api.md`, README cài DB** đã commit, chưa push. Việc của sub-issue B đã đủ.
+- Branch hiện tại: `feature/web-giao-dien-theo-design`. Nhánh `feature/mlb-13-backend-dung-chung-va-web-nghiep` (issue chính MLB-13) đã merge vào `dev` (PR #22, `2c0beae`), gồm phần đọc/tạo của MLB-15 (`19d5bfe`).
+- Sub-issue A đã merge (PR #20). Sub-issue B (MLB-15): đọc, tạo (ADR 0007), **lượt 1: start, ảnh (ADR 0008)** đã merge; **lượt 2: submit, approve, reject (ADR 0009)** (`b1a70a9`) đã merge; **lượt 3: trần 500 dòng (ADR 0010), `PATCH /api/assets/:id`, `docs/api.md`, README cài DB** đã merge. Việc của sub-issue B đã đủ.
 - Có: `GET/POST /api/assets`, `PATCH /api/assets/:id`, `GET /api/technicians`, `GET/POST /api/inspections`, `GET /api/inspections/:id` (kèm `events`, `photos`), `POST /api/inspections/:id/{start,submit,approve,reject}`, `POST /api/inspections/:id/photos`, `GET /api/photos/:id/content`.
-- Sub-issue C, phần web (25/12, đã commit, chưa push): W01–W07 gọi API thật theo ADR 0011, `web/src/mock/` đã xóa. `npm test` 30/30, `npm run build`, `npm run lint` pass. Đã chạy tay bằng trình duyệt tự động (Edge) trên DB test: đăng nhập, W01–W07, server tắt rồi mở lại, khởi động lại server và web; ảnh và nộp/trả lại tạo bằng gọi API (chưa có app mobile). Chưa chạy: `vite preview`, giao diện lúc đang tải.
+- Sub-issue C, phần web (25/12, `51c7746`, đã merge): W01–W07 gọi API thật theo ADR 0011, `web/src/mock/` đã xóa. `npm test` 30/30, `npm run build`, `npm run lint` pass. Đã chạy tay bằng trình duyệt tự động (Edge) trên DB test: đăng nhập, W01–W07, server tắt rồi mở lại, khởi động lại server và web; ảnh và nộp/trả lại tạo bằng gọi API (chưa có app mobile). Chưa chạy: `vite preview`, giao diện lúc đang tải.
 - Kiểm lượt 3 (25/12): `npm test` 110/110, `npm run build` exit 0. Các bước cài và lệnh SQL trong README mới đọc soát, chưa chạy trên máy trống; `PATCH` mới chạy qua test.
 - Kiểm lượt 2 (24/12): `npm test` 101/101, `npm run build` exit 0. Submit/approve/reject mới chạy qua test, chưa gọi trên server build hay DB thật; ảnh chụp từ điện thoại chưa thử.
+
+## Restyle web W01–W07 theo bản thiết kế (26/12)
+- Branch `feature/web-giao-dien-theo-design` từ `origin/dev` (`2c0beae`), đã commit, **chưa push**. Plan: `docs/superpowers/plans/2026-12-26-web-giao-dien-theo-design.md`.
+- Xong phần trình bày cả 7 màn (CSS thuần, `components/Icons.tsx`, `components/StatusBadge.tsx`); không đổi `api.ts`, `useLoad.ts`, route, server, không thêm thư viện.
+- Đã kiểm: `npm test` 35/35, `npm run build`, `npm run lint` pass. Chụp bằng Edge trên DB test, cả 7 màn ở 1440px và 1280px (W06, W07 cả hai vai trò) cạnh bản thiết kế, thêm một lượt chặn Google Fonts: không tràn ngang, không vỡ bố cục.
+- Chỉ so bằng giả lập (`page.route`), chưa gặp thật: đang tải, lỗi API/mạng, rỗng, không khớp bộ lọc, hết phiên, lỗi ảnh, đủ 4 badge và quá hạn ở W06, chuỗi rất dài.
+- Chưa so: banner "Đã giao phiếu…" ở W07 (thiết kế W07 không vẽ); `vite preview`; trình duyệt khác Edge.
+- Luồng W01–W07 sau restyle (26/12): 25/25 bước đạt, chạy bằng script Playwright trên Edge với DB test (không phải người bấm tay), không có pageerror; console chỉ có lỗi HTTP của các tình huống cố ý (401/404/409/502). Bắt đầu, tải ảnh (ảnh đơn sắc, độ sáng do script gửi), nộp, trả lại, duyệt làm bằng gọi API. "Server tắt" là tắt API :3100 sau proxy Vite (502); token hết hạn là token ký lại với `exp` quá khứ. QR tải về được so điểm ảnh với QR sinh từ mã thiết bị, chưa quét bằng điện thoại.
+- Khác thiết kế có chủ ý:
+  - Chung: chỉ hiện dữ liệu API (bỏ số demo, "C++ Native Core", "Phân quyền", mã lỗi demo); logo và nút chính theo bảng "Quyết định" của plan; hết phiên thì về W01 kèm banner, không vẽ tại chỗ; ô email không điền sẵn; kỹ thuật viên avatar một chữ ("A", thiết kế "TA").
+  - Chung: câu mô tả ở W02, W03, W05, W06 bỏ chữ "định kỳ".
+  - W01: giữ chữ nút "Đăng nhập" và câu lỗi hiện có.
+  - W02: thêm thẻ "Quá hạn" (5 thẻ); menu không mờ khi đang tải.
+  - W03: thêm nút "Sửa"; icon menu "Thiết bị" là bánh răng; lỗi trùng mã không nêu tên thiết bị đang dùng.
+  - W04: nút "Tải QR"; không đè mã lên ảnh QR; không có "Tạo bởi".
+  - W05: lưu xong chuyển sang W07 (không có thẻ tóm tắt như khung 5); `?device=` sai hoặc đã ngưng thì báo lỗi tại ô ngay khi tải; nhãn cạnh ô ghi "Không hợp lệ" khi ô đã có giá trị (vd. hạn đã qua).
+  - W06: bỏ pill "đồng bộ thời gian thực" và nút "Đăng nhập lại"; dòng phụ mã phiếu là "Tạo: …"; giữ "Làm mới" khi không khớp bộ lọc; lỗi tải danh sách thì nút "Tạo & Giao phiếu" vẫn bấm được.
+  - W07: không có mô tả phiếu; khung chưa có ảnh chỉ ghi "Chưa có ảnh"; nút "Thử lại" lỗi ảnh màu đỏ.
+- Giới hạn đã biết: "Tổng: n phiếu" ở W04 bị ảnh hưởng bởi trần 500 dòng (ADR 0010). Modal W03 chưa đóng bằng Esc, chưa giữ focus (có từ trước).
 
 ## Phạm vi sub-issue (chốt 23/12, theo bài 11)
 - **B (MLB-15) — API nghiệp vụ và ảnh, bước 5, 6, 8.** Lệnh start/submit/approve/reject; upload và đọc ảnh; `LIMIT` cho danh sách; test quyền; `docs/api.md` hoặc HTTP collection; README cài DB.
@@ -38,4 +57,4 @@ Sửa kèm khi đụng tới (từ review): `GET /api/me` với `sub` không ph�
 - Trigger append-only không chặn `TRUNCATE inspection_events` (chấp nhận, không code nào dùng).
 
 ## Mở phiên sạch
-Nạp `docs/handoff.md`, `docs/product-spec.md`, ADR 0006, 0007, 0008, 0009, 0010, 0011 và `docs/api.md`. Theo `docs/context-map.md`.
+Nạp `docs/handoff.md`, `docs/product-spec.md`, ADR 0006, 0007, 0008, 0009, 0010, 0011, 0012 và `docs/api.md`. Theo `docs/context-map.md`.

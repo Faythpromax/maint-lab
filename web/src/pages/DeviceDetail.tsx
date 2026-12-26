@@ -9,10 +9,12 @@ import { useLoad } from '../useLoad'
 
 // Server không có route riêng cho một thiết bị: lọc từ hai danh sách
 async function loadDevice(id: string) {
-  const [assets, inspections] = await Promise.all([listAssets(), listInspections()])
-  const asset = assets.find((a) => a.id === id)
+  const asset = (await listAssets()).find((a) => a.id === id)
+  // id lạ thì không gọi: server sẽ trả 422 thay vì "Thiết bị không tồn tại."
+  const inspections = asset ? await listInspections(asset.id) : []
   return {
     asset,
+    // Vẫn lọc ở đây: server cũ bỏ qua assetId
     history: inspections.filter((t) => t.asset.id === id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     qr: asset ? await QRCode.toDataURL(asset.code, { width: 240 }) : '',
   }

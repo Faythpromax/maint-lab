@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, clearToken, createAsset, createInspection, errorText, listAssets, login, photoBlob, updateAsset } from './api'
+import { ApiError, clearToken, createAsset, createInspection, errorText, listAssets, listInspections, login, photoBlob, updateAsset } from './api'
 import { isOverdue } from './format'
 
 const store = new Map<string, string>()
@@ -120,6 +120,15 @@ describe('ảnh, thiết bị, câu báo lỗi', () => {
     expect(errorText(new ApiError('conflict', 'c', 'Câu của server'))).toBe('Câu của server')
     expect(errorText(new ApiError('invalid', 'c', 'Dữ liệu sai: name'))).toBe('Dữ liệu sai: name')
     expect(errorText(new ApiError('network'))).toBe('Không kết nối được máy chủ. Vui lòng thử lại.')
+  })
+})
+
+describe('danh sách phiếu', () => {
+  it('listInspections lọc theo thiết bị', async () => {
+    fetchMock.mockImplementation(async () => json(200, []))
+    await listInspections()
+    await listInspections('a b')
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/inspections', '/api/inspections?assetId=a%20b'])
   })
 })
 

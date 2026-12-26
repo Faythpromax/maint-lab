@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app.js";
 import { pool } from "../src/db/pool.js";
-import { bearers, resetDb } from "./db.js";
+import { assetId, bearers, resetDb } from "./db.js";
 
 const app = createApp();
 let as: Awaited<ReturnType<typeof bearers>>;
@@ -46,6 +46,17 @@ describe("trần 500 dòng", () => {
   it("REQ-13, 72: lọc quyền trước khi cắt, technician vẫn thấy phiếu và thiết bị của mình", async () => {
     expect((await get("/api/inspections", as.techB)).map((x) => x.code)).toEqual(["P003", "P005"]);
     expect((await get("/api/assets", as.techB)).map((x) => x.code)).toEqual(["TB-003", "TB-005"]);
+  });
+  it("assetId lọc trước khi cắt: P005 nằm ngoài 500 dòng đầu vẫn trả về", async () => {
+    const list = await get(`/api/inspections?assetId=${await assetId("TB-005")}`, as.manager);
+    expect(list.map((x) => x.code)).toEqual(["P005"]);
+  });
+  it("assetId không mở quyền của technician", async () => {
+    expect(await get(`/api/inspections?assetId=${await assetId("TB-002")}`, as.techB)).toEqual([]);
+  });
+  it.each(["abc", "", "a&assetId=b"])("assetId sai '%s' → 422", async (v) => {
+    const r = await request(app).get(`/api/inspections?assetId=${v}`).set(as.manager);
+    expect([r.status, r.body.code]).toEqual([422, "invalid_input"]);
   });
 });
 

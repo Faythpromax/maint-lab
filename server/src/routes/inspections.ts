@@ -21,6 +21,8 @@ const createBody = z.object({
   note: text(2000).default(""),
 });
 
+const listQuery = z.object({ assetId: z.uuid().optional() });
+
 const commandBody = z.object({ expectedRevision: z.int().min(1), requestId: text(100).min(1) });
 const submitBody = commandBody.extend({ note: text(2000).default("") });
 const rejectBody = commandBody.extend({ reason: text(2000).min(1) });
@@ -89,7 +91,12 @@ const receiveFile: RequestHandler = (req, res, next) =>
 export const inspectionsRouter = Router();
 
 inspectionsRouter.get("/inspections", requireAuth, requireUser, async (req, res) => {
-  const { rows } = await pool.query(`${select()} WHERE $1 OR i.assigned_to = $2 ORDER BY (i.status = 'approved'), i.due_at, i.id LIMIT ${LIST_LIMIT}`, [req.role === "manager", req.userId]);
+  const { assetId = null } = parseBody(listQuery, req.query);
+  const { rows } = await pool.query(
+    `${select()} WHERE ($1 OR i.assigned_to = $2) AND ($3::uuid IS NULL OR i.asset_id = $3)
+     ORDER BY (i.status = 'approved'), i.due_at, i.id LIMIT ${LIST_LIMIT}`,
+    [req.role === "manager", req.userId, assetId],
+  );
   res.json(rows);
 });
 

@@ -1,19 +1,13 @@
-// Khung chờ và báo lỗi tải dữ liệu dùng chung
+// Báo lỗi tải dữ liệu dùng chung
 import { errorText } from '../api'
+import { IconAlert, IconRefresh } from './Icons'
 
-export function Skeleton({ rows = 4 }: { rows?: number }) {
+export function LoadError({ title, error, onRetry }: { title: string; error: unknown; onRetry?: () => void }) {
   return (
-    <div className="card table" aria-busy="true" aria-label="Đang tải">
-      {Array.from({ length: rows }, (_, i) => <div key={i} style={{ padding: 20 }}><div className="skel" /></div>)}
-    </div>
-  )
-}
-
-export function LoadError({ title, error, onRetry }: { title: string; error: unknown; onRetry: () => void }) {
-  return (
-    <div className="banner" role="alert">
-      <span>{title}. {errorText(error)}</span>
-      <button type="button" className="btn" onClick={onRetry}>Thử lại</button>
+    <div className="banner load" role="alert">
+      <span className="tile"><IconAlert /></span>
+      <div className="grow"><strong>{title}</strong><p>{errorText(error)}</p></div>
+      {onRetry && <button type="button" className="btn danger" onClick={onRetry}><IconRefresh />Thử lại</button>}
     </div>
   )
 }

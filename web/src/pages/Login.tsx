@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ApiError, errorText, login } from '../api'
 import type { User } from '../api'
+import { IconAlert, IconArrowRight, IconClock, IconLogo, IconOffline, IconRefresh } from '../components/Icons'
 
 type Status = 'idle' | 'loading' | 'credentials' | 'failed'
 
@@ -10,6 +11,7 @@ export default function Login({ onSignIn, expired }: { onSignIn: (u: User) => vo
   const [password, setPassword] = useState('')
   const [status, setStatus] = useState<Status>('idle')
   const [failure, setFailure] = useState('')
+  const [offline, setOffline] = useState(false)
   const loading = status === 'loading'
 
   const submit = async (e: React.FormEvent) => {
@@ -23,6 +25,7 @@ export default function Login({ onSignIn, expired }: { onSignIn: (u: User) => vo
       const wrong = err instanceof ApiError && err.kind === 'credentials'
       if (wrong) setPassword('')
       setFailure(errorText(err))
+      setOffline(!(err instanceof ApiError) || err.kind === 'network')
       setStatus(wrong ? 'credentials' : 'failed')
     }
   }
@@ -30,27 +33,32 @@ export default function Login({ onSignIn, expired }: { onSignIn: (u: User) => vo
   return (
     <div className="center">
       <form className="card login" onSubmit={submit}>
-        <h1 style={{ textAlign: 'center', margin: 0 }}>MaintenanceLab</h1>
-        <p className="muted" style={{ textAlign: 'center' }}>Hệ thống Quản lý Thiết bị &amp; Bảo trì</p>
+        <div className="login-head">
+          <span className="logo"><IconLogo /></span>
+          <h1>MaintenanceLab</h1>
+          <p>{loading ? 'Đang xác thực thông tin tài khoản...' : 'Hệ thống Quản lý Thiết bị & Bảo trì'}</p>
+        </div>
 
         {/* Banner theo trạng thái */}
-        {expired && status === 'idle' && <div className="banner warn" role="alert">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</div>}
-        {status === 'credentials' && <div className="banner" role="alert">Email hoặc mật khẩu không chính xác</div>}
+        {expired && status === 'idle' && <div className="banner warn" role="alert"><IconClock /><span className="grow">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</span></div>}
+        {status === 'credentials' && <div className="banner" role="alert"><IconAlert /><span className="grow">Email hoặc mật khẩu không chính xác</span></div>}
         {status === 'failed' && (
           <div className="banner" role="alert">
-            {failure}
-            <button className="btn">Thử lại</button>
+            {offline ? <IconOffline /> : <IconAlert />}
+            <span className="grow">{failure}</span>
+            <button className="btn sm retry"><IconRefresh />Thử lại</button>
           </div>
         )}
 
-        <label>Email đăng nhập *</label>
-        <input type="email" required placeholder="Nhập email" value={email} disabled={loading} onChange={(e) => setEmail(e.target.value)} />
-        <label>Mật khẩu *</label>
-        <input type="password" required placeholder="Nhập mật khẩu" value={password} disabled={loading} onChange={(e) => setPassword(e.target.value)} />
+        <label htmlFor="email">Email đăng nhập <span className="req">*</span></label>
+        <input id="email" type="email" required placeholder="Nhập email" value={email} disabled={loading} onChange={(e) => setEmail(e.target.value)} />
+        <label htmlFor="password">Mật khẩu <span className="req">*</span></label>
+        <input id="password" type="password" required placeholder="Nhập mật khẩu" value={password} disabled={loading} onChange={(e) => setPassword(e.target.value)} />
 
         <button className="btn primary full" disabled={loading}>
-          {loading ? <><span className="spin" />Đang đăng nhập...</> : 'Đăng nhập'}
+          {loading ? <><span className="spin" />Đang đăng nhập...</> : <>Đăng nhập<IconArrowRight /></>}
         </button>
+        {loading && <p className="muted login-wait">Vui lòng đợi trong giây lát</p>}
       </form>
     </div>
   )
